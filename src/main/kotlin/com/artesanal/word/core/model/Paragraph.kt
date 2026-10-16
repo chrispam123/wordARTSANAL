@@ -37,4 +37,25 @@ data class Paragraph(
             if (text.isEmpty()) return 0
             return text.split("\\s+".toRegex()).count { it.isNotEmpty() }
         }
+
+    /**
+     * Devuelve el rango [inicio, fin] de la palabra que contiene el offset dado.
+     */
+    fun getWordBoundariesAt(offset: Int): Pair<Int, Int> {
+        val text = plainText
+        if (text.isEmpty()) return Pair(0, 0)
+        val clamped = offset.coerceIn(0, text.length)
+
+        var start = if (clamped < text.length && text[clamped].isWhitespace() && clamped > 0) clamped - 1 else clamped
+        while (start > 0 && !text[start - 1].isWhitespace()) {
+            start--
+        }
+
+        var end = clamped
+        while (end < text.length && !text[end].isWhitespace()) {
+            end++
+        }
+
+        return Pair(start, end)
+    }
 }

@@ -10,19 +10,29 @@ import androidx.compose.ui.window.rememberWindowState
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.ui.editor.EditorScreen
 
-fun main() = application {
-    val windowState = rememberWindowState(
-        size = DpSize(1200.dp, 880.dp),
-        position = WindowPosition.PlatformDefault
-    )
+fun main() {
+    // Evitar que el motor gráfico Skiko se congele en el swapchain de DirectX en Windows
+    if (System.getProperty("skiko.renderApi") == null) {
+        System.setProperty("skiko.renderApi", "OPENGL")
+    }
 
-    val editorState = remember { EditorState() }
+    application {
+        val windowState = rememberWindowState(
+            size = DpSize(1200.dp, 880.dp),
+            position = WindowPosition.PlatformDefault
+        )
 
-    Window(
-        onCloseRequest = ::exitApplication,
-        state = windowState,
-        title = "wordARTESANAL — Procesador de Texto",
-    ) {
-        EditorScreen(editorState = editorState)
+        val editorState = remember { EditorState() }
+
+        Window(
+            onCloseRequest = {
+                exitApplication()
+                kotlin.system.exitProcess(0)
+            },
+            state = windowState,
+            title = "wordARTESANAL — Procesador de Texto",
+        ) {
+            EditorScreen(editorState = editorState)
+        }
     }
 }

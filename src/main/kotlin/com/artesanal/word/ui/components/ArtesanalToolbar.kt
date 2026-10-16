@@ -73,8 +73,8 @@ fun ArtesanalToolbar(
         // Selector de tamaño de fuente
         ToolbarIconButton(
             label = "A-",
-            enabled = editorState.activeStyle.fontSizeSp > 10f,
-            onClick = { editorState.setFontSize(editorState.activeStyle.fontSizeSp - 2f) }
+            enabled = editorState.activeStyle.fontSizeSp > 8f,
+            onClick = { editorState.decreaseFontSize() }
         )
 
         Text(
@@ -87,8 +87,8 @@ fun ArtesanalToolbar(
 
         ToolbarIconButton(
             label = "A+",
-            enabled = editorState.activeStyle.fontSizeSp < 72f,
-            onClick = { editorState.setFontSize(editorState.activeStyle.fontSizeSp + 2f) }
+            enabled = editorState.activeStyle.fontSizeSp < 96f,
+            onClick = { editorState.increaseFontSize() }
         )
     }
 }

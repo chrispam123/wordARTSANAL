@@ -3,7 +3,8 @@ package com.artesanal.word.ui.components
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -11,10 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -24,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.core.model.Paragraph
 import com.artesanal.word.core.model.TextAlignment
-import com.artesanal.word.core.model.TextRun
+import com.artesanal.word.core.model.TextPosition
 import com.artesanal.word.ui.theme.ArtesanalColors
 
 @Composable
@@ -56,7 +60,7 @@ fun PaperSheet(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val paragraphs = editorState.document.paragraphs
             paragraphs.forEachIndexed { pIndex, paragraph ->
@@ -66,8 +70,16 @@ fun PaperSheet(
                     isCursorHere = editorState.cursor.paragraphIndex == pIndex,
                     cursorOffset = editorState.cursor.offset,
                     caretAlpha = caretAlpha,
-                    onParagraphClick = { offset ->
-                        editorState.moveCursor(pIndex, offset)
+                    selectionRange = editorState.selection?.getParagraphRange(pIndex, paragraph.length),
+                    hasGlobalSelection = editorState.hasSelection,
+                    onMoveCursor = { offset ->
+                        editorState.moveCursor(pIndex, offset, expandSelection = false)
+                    },
+                    onDragSelect = { startOffset, currentOffset ->
+                        editorState.setSelectionRange(
+                            TextPosition(pIndex, startOffset),
+                            TextPosition(pIndex, currentOffset)
+                        )
                     }
                 )
             }
@@ -82,7 +94,10 @@ private fun ParagraphView(
     isCursorHere: Boolean,
     cursorOffset: Int,
     caretAlpha: Float,
-    onParagraphClick: (Int) -> Unit
+    selectionRange: Pair<Int, Int>?,
+    hasGlobalSelection: Boolean,
+    onMoveCursor: (Int) -> Unit,
+    onDragSelect: (Int, Int) -> Unit
 ) {
     val textAlign = when (paragraph.alignment) {
         TextAlignment.LEFT -> TextAlign.Left
@@ -91,21 +106,58 @@ private fun ParagraphView(
         TextAlignment.JUSTIFY -> TextAlign.Justify
     }
 
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var lastClickTime by remember { mutableStateOf(0L) }
+    var lastClickPos by remember { mutableStateOf(Offset.Zero) }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(paragraph.length) {
-                // Solo reacciona a toques físicos de ratón (NO a Enter del teclado)
-                detectTapGestures {
-                    onParagraphClick(paragraph.length)
+            .pointerInput(paragraph) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startOffset = textLayoutResult?.getOffsetForPosition(down.position) ?: paragraph.length
+                    val now = System.currentTimeMillis()
+                    val timeDiff = now - lastClickTime
+                    val dist = (down.position - lastClickPos).getDistance()
+
+                    if (timeDiff < 350 && dist < 35f && paragraph.length > 0) {
+                        // Doble clic: seleccionar palabra completa
+                        val (wStart, wEnd) = paragraph.getWordBoundariesAt(startOffset)
+                        onDragSelect(wStart, wEnd)
+                        lastClickTime = 0L
+                    } else {
+                        lastClickTime = now
+                        lastClickPos = down.position
+                        onMoveCursor(startOffset)
+
+                        var hasDragged = false
+                        do {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (change.pressed) {
+                                val currentOffset = textLayoutResult?.getOffsetForPosition(change.position) ?: paragraph.length
+                                if (currentOffset != startOffset || hasDragged) {
+                                    hasDragged = true
+                                    onDragSelect(startOffset, currentOffset)
+                                    change.consume()
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
                 }
             }
             .padding(vertical = 2.dp)
     ) {
         if (paragraph.length == 0) {
-            // Párrafo vacío: muestra el cursor artesanal y el placeholder si está aquí
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isCursorHere) {
+            // Párrafo completamente vacío (hoja limpia, sin texto fantasma)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (isCursorHere && !hasGlobalSelection) {
                     Box(
                         modifier = Modifier
                             .width(2.dp)
@@ -113,99 +165,63 @@ private fun ParagraphView(
                             .background(ArtesanalColors.AccentBrown.copy(alpha = caretAlpha))
                     )
                 }
-                Text(
-                    text = if (isCursorHere) "" else "Párrafo vacío...",
-                    fontSize = 16.sp,
-                    color = ArtesanalColors.InkMuted.copy(alpha = 0.4f),
-                    fontStyle = FontStyle.Italic
-                )
             }
         } else {
-            // Párrafo con contenido: dividimos visualmente en la posición del cursor si está activo
-            if (isCursorHere) {
-                val clampedOffset = cursorOffset.coerceIn(0, paragraph.length)
-                val beforeRuns = sliceRuns(paragraph.runs, 0, clampedOffset)
-                val afterRuns = sliceRuns(paragraph.runs, clampedOffset, paragraph.length)
-
-                val beforeText = buildAnnotatedFromRuns(beforeRuns)
-                val afterText = buildAnnotatedFromRuns(afterRuns)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (beforeText.isNotEmpty()) {
-                        Text(
-                            text = beforeText,
-                            textAlign = textAlign,
-                            lineHeight = 24.sp
-                        )
-                    }
-
-                    // Cursor activo en la posición exacta
-                    Box(
-                        modifier = Modifier
-                            .width(2.dp)
-                            .height(22.dp)
-                            .background(ArtesanalColors.AccentBrown.copy(alpha = caretAlpha))
+            // Construir texto con estilos individuales y fondo de selección
+            val annotatedString = buildAnnotatedString {
+                var currentPos = 0
+                for (run in paragraph.runs) {
+                    val runEnd = currentPos + run.length
+                    val baseSpanStyle = SpanStyle(
+                        fontWeight = if (run.style.isBold) FontWeight.Bold else FontWeight.Normal,
+                        fontStyle = if (run.style.isItalic) FontStyle.Italic else FontStyle.Normal,
+                        fontSize = run.style.fontSizeSp.sp,
+                        color = ArtesanalColors.InkPrimary
                     )
 
-                    if (afterText.isNotEmpty()) {
-                        Text(
-                            text = afterText,
-                            textAlign = textAlign,
-                            lineHeight = 24.sp
-                        )
-                    }
+                    pushStyle(baseSpanStyle)
+                    append(run.text)
+                    pop()
+
+                    currentPos = runEnd
                 }
-            } else {
-                // Párrafo inactivo (sin cursor)
-                val fullText = buildAnnotatedFromRuns(paragraph.runs)
-                Text(
-                    text = fullText,
-                    textAlign = textAlign,
-                    lineHeight = 24.sp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
 
-private fun buildAnnotatedFromRuns(runs: List<TextRun>): AnnotatedString {
-    return buildAnnotatedString {
-        for (run in runs) {
-            val spanStyle = SpanStyle(
-                fontWeight = if (run.style.isBold) FontWeight.Bold else FontWeight.Normal,
-                fontStyle = if (run.style.isItalic) FontStyle.Italic else FontStyle.Normal,
-                fontSize = run.style.fontSizeSp.sp,
-                color = ArtesanalColors.InkPrimary
+                // Resaltar rango seleccionado con velo de tinta artesanal
+                if (selectionRange != null && selectionRange.first < selectionRange.second) {
+                    addStyle(
+                        style = SpanStyle(
+                            background = ArtesanalColors.SelectionHighlight,
+                            color = ArtesanalColors.InkPrimary
+                        ),
+                        start = selectionRange.first,
+                        end = selectionRange.second
+                    )
+                }
+            }
+
+            Text(
+                text = annotatedString,
+                textAlign = textAlign,
+                lineHeight = 24.sp,
+                onTextLayout = { result ->
+                    textLayoutResult = result
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        drawContent()
+                        // Dibujar cursor artesanal en la coordenada precisa calculada por Skia
+                        if (isCursorHere && !hasGlobalSelection && textLayoutResult != null) {
+                            val safeOffset = cursorOffset.coerceIn(0, paragraph.length)
+                            val rect = textLayoutResult!!.getCursorRect(safeOffset)
+                            drawRect(
+                                color = ArtesanalColors.AccentBrown.copy(alpha = caretAlpha),
+                                topLeft = Offset(rect.left, rect.top),
+                                size = Size(2.dp.toPx(), rect.height.coerceAtLeast(18.dp.toPx()))
+                            )
+                        }
+                    }
             )
-            pushStyle(spanStyle)
-            append(run.text)
-            pop()
         }
     }
-}
-
-private fun sliceRuns(runs: List<TextRun>, start: Int, end: Int): List<TextRun> {
-    if (start >= end) return emptyList()
-    val result = mutableListOf<TextRun>()
-    var currentOffset = 0
-
-    for (run in runs) {
-        val runEnd = currentOffset + run.length
-        if (end <= currentOffset || start >= runEnd) {
-            // Fuera de rango
-        } else {
-            val s = (start - currentOffset).coerceAtLeast(0)
-            val e = (end - currentOffset).coerceIn(0, run.length)
-            val sub = run.text.substring(s, e)
-            if (sub.isNotEmpty()) {
-                result.add(run.copy(text = sub))
-            }
-        }
-        currentOffset = runEnd
-    }
-    return result
 }

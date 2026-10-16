@@ -18,8 +18,7 @@ data class PageFormat(
 data class Document(
     val title: String = "Documento Artesanal",
     val paragraphs: List<Paragraph> = listOf(
-        Paragraph(listOf(TextRun("Bienvenido a tu Procesador de Texto Artesanal."))),
-        Paragraph(listOf(TextRun("Comienza a escribir con un diseño pensado para la concentración.")))
+        Paragraph(listOf(TextRun("")))
     ),
     val pageFormat: PageFormat = PageFormat()
 ) {

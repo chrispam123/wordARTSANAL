@@ -43,7 +43,6 @@ fun EditorScreen(
                 if (event.type == KeyEventType.KeyDown) {
                     handleKeyEvent(event, editorState)
                 } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab)) {
-                    // Consumir KeyUp de Enter/Tab para evitar que Compose active navegación de foco
                     true
                 } else {
                     false
@@ -84,15 +83,21 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val selectionInfo = if (editorState.hasSelection) {
+                    "  [TEXTO SELECCIONADO]"
+                } else {
+                    ""
+                }
+
                 Text(
-                    text = "Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}  |  Palabras: ${editorState.document.totalWords}  ·  Caracteres: ${editorState.document.totalCharacters}",
+                    text = "Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}  ·  Caracteres: ${editorState.document.totalCharacters}",
                     fontSize = 12.sp,
-                    color = ArtesanalColors.InkSecondary,
+                    color = if (editorState.hasSelection) ArtesanalColors.AccentBrown else ArtesanalColors.InkSecondary,
                     fontWeight = FontWeight.Medium
                 )
 
                 Text(
-                    text = "wordARTESANAL v1.0 — Bala Trazadora [Enter: Nuevo Párrafo | Flechas: Navegar]",
+                    text = "wordARTESANAL v1.1 — [Shift+Flechas: Seleccionar | Ctrl+A: Todo | Ctrl+B: Negrita]",
                     fontSize = 12.sp,
                     color = ArtesanalColors.AccentBrown,
                     fontWeight = FontWeight.Medium
@@ -104,14 +109,21 @@ fun EditorScreen(
 
 private fun handleKeyEvent(event: KeyEvent, state: EditorState): Boolean {
     val isCtrl = event.isCtrlPressed
+    val isShift = event.isShiftPressed
 
     return when {
+        // Seleccionar todo
+        isCtrl && event.key == Key.A -> {
+            state.selectAll()
+            true
+        }
+
         // Atajos con Ctrl
         isCtrl && event.key == Key.Z -> {
             state.undo()
             true
         }
-        isCtrl && (event.key == Key.Y || (event.isShiftPressed && event.key == Key.Z)) -> {
+        isCtrl && (event.key == Key.Y || (isShift && event.key == Key.Z)) -> {
             state.redo()
             true
         }
@@ -124,21 +136,27 @@ private fun handleKeyEvent(event: KeyEvent, state: EditorState): Boolean {
             true
         }
 
-        // Navegación con flechas del teclado
+        // Navegación con flechas (con o sin Shift para selección)
         event.key == Key.DirectionLeft -> {
-            state.moveCursorLeft()
+            state.moveCursorLeft(expandSelection = isShift)
             true
         }
         event.key == Key.DirectionRight -> {
-            state.moveCursorRight()
+            state.moveCursorRight(expandSelection = isShift)
             true
         }
         event.key == Key.DirectionUp -> {
-            state.moveCursorUp()
+            state.moveCursorUp(expandSelection = isShift)
             true
         }
         event.key == Key.DirectionDown -> {
-            state.moveCursorDown()
+            state.moveCursorDown(expandSelection = isShift)
+            true
+        }
+
+        // Escape: limpiar selección
+        event.key == Key.Escape -> {
+            state.clearSelection()
             true
         }
 

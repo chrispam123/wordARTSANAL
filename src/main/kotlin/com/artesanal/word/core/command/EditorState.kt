@@ -3,13 +3,11 @@ package com.artesanal.word.core.command
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.artesanal.word.core.model.Document
-import com.artesanal.word.core.model.Style
-import com.artesanal.word.core.model.TextPosition
+import com.artesanal.word.core.model.*
 
 /**
  * Estado reactivo del editor conectado con Compose.
- * Administra el Documento actual, la posición del Cursor, el Estilo Activo y el Historial.
+ * Administra el Documento actual, la posición del Cursor, el Rango de Selección, el Estilo Activo y el Historial.
  */
 class EditorState(
     initialDocument: Document = Document()
@@ -19,6 +17,12 @@ class EditorState(
 
     var cursor by mutableStateOf(TextPosition(0, 0))
         private set
+
+    var selection by mutableStateOf<TextSelection?>(null)
+        private set
+
+    val hasSelection: Boolean
+        get() = selection != null && !selection!!.isCollapsed
 
     var activeStyle by mutableStateOf(Style(fontSizeSp = 16f))
         private set
@@ -49,6 +53,7 @@ class EditorState(
         val result = cmd.undo(document)
         document = result.document
         cursor = result.cursor
+        selection = null
         updateHistoryFlags()
     }
 
@@ -57,70 +62,165 @@ class EditorState(
         val result = cmd.execute(document, cursor)
         document = result.document
         cursor = result.cursor
+        selection = null
         updateHistoryFlags()
     }
 
+    fun setSelectionRange(start: TextPosition, end: TextPosition) {
+        selection = TextSelection(start, end)
+        cursor = end
+    }
+
+    fun selectAll() {
+        val lastP = (document.paragraphs.size - 1).coerceAtLeast(0)
+        val lastLen = if (document.paragraphs.isNotEmpty()) document.paragraphs[lastP].length else 0
+        setSelectionRange(TextPosition(0, 0), TextPosition(lastP, lastLen))
+    }
+
+    fun clearSelection() {
+        selection = null
+    }
+
     fun typeText(text: String) {
+        if (hasSelection) {
+            executeCommand(DeleteSelectionCommand(selection!!))
+            clearSelection()
+        }
         executeCommand(InsertTextCommand(text, activeStyle))
     }
 
     fun deleteBackwards() {
-        executeCommand(DeleteBackwardsCommand())
+        if (hasSelection) {
+            executeCommand(DeleteSelectionCommand(selection!!))
+            clearSelection()
+        } else {
+            executeCommand(DeleteBackwardsCommand())
+        }
     }
 
     fun insertNewLine() {
+        if (hasSelection) {
+            executeCommand(DeleteSelectionCommand(selection!!))
+            clearSelection()
+        }
         executeCommand(InsertParagraphCommand())
     }
 
     fun toggleBold() {
-        activeStyle = activeStyle.toggleBold()
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, toggleBold = true))
+        } else {
+            activeStyle = activeStyle.toggleBold()
+        }
     }
 
     fun toggleItalic() {
-        activeStyle = activeStyle.toggleItalic()
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, toggleItalic = true))
+        } else {
+            activeStyle = activeStyle.toggleItalic()
+        }
+    }
+
+    fun increaseFontSize(delta: Float = 2f) {
+        val newSize = (activeStyle.fontSizeSp + delta).coerceIn(8f, 96f)
+        activeStyle = activeStyle.withFontSize(newSize)
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, newFontSize = newSize))
+        }
+    }
+
+    fun decreaseFontSize(delta: Float = 2f) {
+        val newSize = (activeStyle.fontSizeSp - delta).coerceIn(8f, 96f)
+        activeStyle = activeStyle.withFontSize(newSize)
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, newFontSize = newSize))
+        }
     }
 
     fun setFontSize(size: Float) {
-        activeStyle = activeStyle.withFontSize(size)
+        val validSize = size.coerceIn(8f, 96f)
+        activeStyle = activeStyle.withFontSize(validSize)
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, newFontSize = validSize))
+        }
     }
 
-    fun moveCursor(paragraphIndex: Int, offset: Int) {
+    fun moveCursor(paragraphIndex: Int, offset: Int, expandSelection: Boolean = false) {
         val validP = paragraphIndex.coerceIn(0, (document.paragraphs.size - 1).coerceAtLeast(0))
         val maxOffset = if (document.paragraphs.isNotEmpty()) document.paragraphs[validP].length else 0
-        cursor = TextPosition(validP, offset.coerceIn(0, maxOffset))
+        val targetPos = TextPosition(validP, offset.coerceIn(0, maxOffset))
+
+        if (expandSelection) {
+            val anchor = selection?.start ?: cursor
+            cursor = targetPos
+            selection = TextSelection(anchor, targetPos)
+        } else {
+            cursor = targetPos
+            selection = null
+        }
     }
 
-    fun moveCursorLeft() {
-        if (cursor.offset > 0) {
-            cursor = cursor.copy(offset = cursor.offset - 1)
+    fun moveCursorLeft(expandSelection: Boolean = false) {
+        val targetPos = if (cursor.offset > 0) {
+            cursor.copy(offset = cursor.offset - 1)
         } else if (cursor.paragraphIndex > 0) {
             val prevP = cursor.paragraphIndex - 1
-            cursor = TextPosition(prevP, document.paragraphs[prevP].length)
+            TextPosition(prevP, document.paragraphs[prevP].length)
+        } else {
+            cursor
         }
+        updateCursorMovement(targetPos, expandSelection, isBackward = true)
     }
 
-    fun moveCursorRight() {
+    fun moveCursorRight(expandSelection: Boolean = false) {
         val currentP = document.paragraphs[cursor.paragraphIndex]
-        if (cursor.offset < currentP.length) {
-            cursor = cursor.copy(offset = cursor.offset + 1)
+        val targetPos = if (cursor.offset < currentP.length) {
+            cursor.copy(offset = cursor.offset + 1)
         } else if (cursor.paragraphIndex < document.paragraphs.size - 1) {
-            cursor = TextPosition(cursor.paragraphIndex + 1, 0)
+            TextPosition(cursor.paragraphIndex + 1, 0)
+        } else {
+            cursor
         }
+        updateCursorMovement(targetPos, expandSelection, isBackward = false)
     }
 
-    fun moveCursorUp() {
-        if (cursor.paragraphIndex > 0) {
+    fun moveCursorUp(expandSelection: Boolean = false) {
+        val targetPos = if (cursor.paragraphIndex > 0) {
             val targetP = cursor.paragraphIndex - 1
             val targetLen = document.paragraphs[targetP].length
-            cursor = TextPosition(targetP, cursor.offset.coerceAtMost(targetLen))
+            TextPosition(targetP, cursor.offset.coerceAtMost(targetLen))
+        } else {
+            TextPosition(0, 0)
         }
+        updateCursorMovement(targetPos, expandSelection, isBackward = true)
     }
 
-    fun moveCursorDown() {
-        if (cursor.paragraphIndex < document.paragraphs.size - 1) {
+    fun moveCursorDown(expandSelection: Boolean = false) {
+        val targetPos = if (cursor.paragraphIndex < document.paragraphs.size - 1) {
             val targetP = cursor.paragraphIndex + 1
             val targetLen = document.paragraphs[targetP].length
-            cursor = TextPosition(targetP, cursor.offset.coerceAtMost(targetLen))
+            TextPosition(targetP, cursor.offset.coerceAtMost(targetLen))
+        } else {
+            val lastP = document.paragraphs.size - 1
+            TextPosition(lastP, document.paragraphs[lastP].length)
+        }
+        updateCursorMovement(targetPos, expandSelection, isBackward = false)
+    }
+
+    private fun updateCursorMovement(targetPos: TextPosition, expandSelection: Boolean, isBackward: Boolean) {
+        if (expandSelection) {
+            val anchor = selection?.start ?: cursor
+            cursor = targetPos
+            selection = TextSelection(anchor, targetPos)
+        } else {
+            if (hasSelection) {
+                // Si había selección y se presiona una flecha sin Shift, colapsar al borde correspondiente
+                cursor = if (isBackward) selection!!.normalizedStart else selection!!.normalizedEnd
+                selection = null
+            } else {
+                cursor = targetPos
+            }
         }
     }
 }
