@@ -1,0 +1,73 @@
+package com.artesanal.word.core
+
+import com.artesanal.word.core.command.DeleteBackwardsCommand
+import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.core.command.InsertParagraphCommand
+import com.artesanal.word.core.command.InsertTextCommand
+import com.artesanal.word.core.model.Document
+import com.artesanal.word.core.model.Paragraph
+import com.artesanal.word.core.model.Style
+import com.artesanal.word.core.model.TextPosition
+import com.artesanal.word.core.model.TextRun
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EditorCoreTest {
+
+    @Test
+    fun testInsertTextAndUndoRedo() {
+        val doc = Document(paragraphs = listOf(Paragraph(listOf(TextRun("")))))
+        val state = EditorState(initialDocument = doc)
+
+        // Escribir "Hola"
+        state.typeText("Hola")
+        assertEquals("Hola", state.document.paragraphs[0].plainText)
+        assertEquals(TextPosition(0, 4), state.cursor)
+        assertTrue(state.canUndo)
+
+        // Deshacer (Undo)
+        state.undo()
+        assertEquals("", state.document.paragraphs[0].plainText)
+        assertEquals(TextPosition(0, 0), state.cursor)
+        assertTrue(state.canRedo)
+
+        // Rehacer (Redo)
+        state.redo()
+        assertEquals("Hola", state.document.paragraphs[0].plainText)
+        assertEquals(TextPosition(0, 4), state.cursor)
+    }
+
+    @Test
+    fun testInsertNewLineAndMergeBackwards() {
+        val doc = Document(paragraphs = listOf(Paragraph(listOf(TextRun("Linea 1")))))
+        val state = EditorState(initialDocument = doc)
+        state.moveCursor(0, 7) // Al final de "Linea 1"
+
+        // Presionar Enter
+        state.insertNewLine()
+        assertEquals(2, state.document.paragraphCount)
+        assertEquals(TextPosition(1, 0), state.cursor)
+
+        // Escribir en la nueva línea
+        state.typeText("Linea 2")
+        assertEquals("Linea 2", state.document.paragraphs[1].plainText)
+
+        // Mover cursor al inicio de linea 2 y borrar hacia atrás (fusionar párrafos)
+        state.moveCursor(1, 0)
+        state.deleteBackwards()
+        assertEquals(1, state.document.paragraphCount)
+        assertEquals("Linea 1Linea 2", state.document.paragraphs[0].plainText)
+    }
+
+    @Test
+    fun testWordCount() {
+        val doc = Document(
+            paragraphs = listOf(
+                Paragraph(listOf(TextRun("El software artesanal "))),
+                Paragraph(listOf(TextRun("requiere cuidado y detalle.")))
+            )
+        )
+        assertEquals(7, doc.totalWords)
+    }
+}

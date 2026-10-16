@@ -1,0 +1,28 @@
+package com.artesanal.word
+
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.ui.editor.EditorScreen
+
+fun main() = application {
+    val windowState = rememberWindowState(
+        size = DpSize(1200.dp, 880.dp),
+        position = WindowPosition.PlatformDefault
+    )
+
+    val editorState = remember { EditorState() }
+
+    Window(
+        onCloseRequest = ::exitApplication,
+        state = windowState,
+        title = "wordARTESANAL — Procesador de Texto",
+    ) {
+        EditorScreen(editorState = editorState)
+    }
+}
