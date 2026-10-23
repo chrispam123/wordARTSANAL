@@ -160,7 +160,7 @@ class EditorState(
         }
     }
 
-    fun increaseFontSize(delta: Float = 2f) {
+    fun increaseFontSize(delta: Float = 1f) {
         val newSize = (activeStyle.fontSizeSp + delta).coerceIn(8f, 96f)
         activeStyle = activeStyle.withFontSize(newSize)
         if (hasSelection) {
@@ -168,7 +168,7 @@ class EditorState(
         }
     }
 
-    fun decreaseFontSize(delta: Float = 2f) {
+    fun decreaseFontSize(delta: Float = 1f) {
         val newSize = (activeStyle.fontSizeSp - delta).coerceIn(8f, 96f)
         activeStyle = activeStyle.withFontSize(newSize)
         if (hasSelection) {

@@ -19,6 +19,7 @@ import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.core.layout.PageLayoutEngine
 import com.artesanal.word.ui.components.ArtesanalToolbar
 import com.artesanal.word.ui.components.PaperSheet
+import com.artesanal.word.ui.components.TypographyPanel
 import com.artesanal.word.ui.theme.ArtesanalColors
 
 @Composable
@@ -64,17 +65,27 @@ fun EditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(top = 90.dp, bottom = 140.dp),
+                .padding(top = 80.dp, bottom = 140.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             PaperSheet(editorState = editorState)
         }
 
-        // Barra de herramientas artesanal flotante superior
+        // Panel Lateral Derecho: Inspector Tipográfico Editorial
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 80.dp, end = 28.dp),
+            contentAlignment = Alignment.TopEnd
+        ) {
+            TypographyPanel(editorState = editorState)
+        }
+
+        // Barra de herramientas artesanal superior limpia (Acciones de Documento e Historial)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 20.dp),
+                .padding(top = 18.dp),
             contentAlignment = Alignment.Center
         ) {
             ArtesanalToolbar(
@@ -117,7 +128,7 @@ fun EditorScreen(
                 )
 
                 Text(
-                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+O: Abrir | Ctrl+N: Nuevo | Ctrl+B: Negrita]",
+                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+O: Abrir | Ctrl+N: Nuevo | Ctrl+B: Negrita | Ctrl+I: Cursiva]",
                     fontSize = 12.sp,
                     color = ArtesanalColors.AccentBrown,
                     fontWeight = FontWeight.Medium
