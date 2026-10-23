@@ -119,6 +119,55 @@ class EditorState(
         selection = null
     }
 
+    fun getSelectedText(): String? {
+        val sel = selection ?: return null
+        if (sel.isCollapsed) return null
+        val nStart = sel.normalizedStart
+        val nEnd = sel.normalizedEnd
+
+        if (nStart.paragraphIndex == nEnd.paragraphIndex) {
+            val p = document.paragraphs.getOrNull(nStart.paragraphIndex) ?: return null
+            val s = nStart.offset.coerceIn(0, p.length)
+            val e = nEnd.offset.coerceIn(0, p.length)
+            return p.plainText.substring(s, e)
+        } else {
+            val sb = StringBuilder()
+            val firstP = document.paragraphs.getOrNull(nStart.paragraphIndex)
+            if (firstP != null) {
+                sb.append(firstP.plainText.substring(nStart.offset.coerceIn(0, firstP.length)))
+            }
+            for (i in (nStart.paragraphIndex + 1) until nEnd.paragraphIndex) {
+                sb.append("\n")
+                sb.append(document.paragraphs[i].plainText)
+            }
+            val lastP = document.paragraphs.getOrNull(nEnd.paragraphIndex)
+            if (lastP != null) {
+                sb.append("\n")
+                sb.append(lastP.plainText.substring(0, nEnd.offset.coerceIn(0, lastP.length)))
+            }
+            return sb.toString()
+        }
+    }
+
+    fun copySelection(): String? {
+        return getSelectedText()
+    }
+
+    fun cutSelection(): String? {
+        val text = getSelectedText() ?: return null
+        if (hasSelection) {
+            executeCommand(DeleteSelectionCommand(selection!!))
+            clearSelection()
+        }
+        return text
+    }
+
+    fun pasteText(text: String) {
+        if (text.isEmpty()) return
+        executeCommand(PasteTextCommand(text, activeStyle, selection))
+        clearSelection()
+    }
+
     fun typeText(text: String) {
         if (hasSelection) {
             executeCommand(DeleteSelectionCommand(selection!!))

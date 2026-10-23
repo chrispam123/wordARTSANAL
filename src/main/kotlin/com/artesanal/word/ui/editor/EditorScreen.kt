@@ -1,5 +1,9 @@
 package com.artesanal.word.ui.editor
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -20,7 +24,9 @@ import com.artesanal.word.core.layout.PageLayoutEngine
 import com.artesanal.word.ui.components.ArtesanalToolbar
 import com.artesanal.word.ui.components.PaperSheet
 import com.artesanal.word.ui.components.TypographyPanel
+import com.artesanal.word.ui.io.ClipboardManager
 import com.artesanal.word.ui.theme.ArtesanalColors
+import kotlinx.coroutines.delay
 
 @Composable
 fun EditorScreen(
@@ -32,6 +38,18 @@ fun EditorScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
+
+    // Control de inmersión: ocultar barras al escribir y reaparecer tras 7 segundos de inactividad
+    var isUiVisible by remember { mutableStateOf(true) }
+    var lastTypingTimestamp by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(lastTypingTimestamp) {
+        if (lastTypingTimestamp > 0L) {
+            isUiVisible = false
+            delay(7_000L) // 7 segundos de retraso al dejar de escribir
+            isUiVisible = true
+        }
+    }
 
     // Solicitar foco al inicio para capturar el teclado de inmediato
     LaunchedEffect(Unit) {
@@ -51,7 +69,9 @@ fun EditorScreen(
                         state = editorState,
                         onNew = onNewDocument,
                         onOpen = onOpenDocument,
-                        onSave = onSaveDocument
+                        onSave = onSaveDocument,
+                        onTyping = { lastTypingTimestamp = System.currentTimeMillis() },
+                        onShowUi = { isUiVisible = true }
                     )
                 } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
                     true
@@ -71,29 +91,38 @@ fun EditorScreen(
             PaperSheet(editorState = editorState)
         }
 
-        // Panel Lateral Derecho: Inspector Tipográfico Editorial
-        Box(
+        // Panel Lateral Derecho: Inspector Tipográfico Editorial (se oculta al escribir)
+        AnimatedVisibility(
+            visible = isUiVisible,
+            enter = fadeIn(animationSpec = tween(400)),
+            exit = fadeOut(animationSpec = tween(300)),
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 80.dp, end = 28.dp),
-            contentAlignment = Alignment.TopEnd
+                .align(Alignment.TopEnd)
+                .padding(top = 80.dp, end = 28.dp)
         ) {
             TypographyPanel(editorState = editorState)
         }
 
-        // Barra de herramientas artesanal superior limpia (Acciones de Documento e Historial)
-        Box(
+        // Barra de herramientas artesanal superior limpia (se oculta al escribir)
+        AnimatedVisibility(
+            visible = isUiVisible,
+            enter = fadeIn(animationSpec = tween(400)),
+            exit = fadeOut(animationSpec = tween(300)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp),
-            contentAlignment = Alignment.Center
+                .padding(top = 18.dp)
         ) {
-            ArtesanalToolbar(
-                editorState = editorState,
-                onNewDocument = onNewDocument,
-                onOpenDocument = onOpenDocument,
-                onSaveDocument = onSaveDocument
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                ArtesanalToolbar(
+                    editorState = editorState,
+                    onNewDocument = onNewDocument,
+                    onOpenDocument = onOpenDocument,
+                    onSaveDocument = onSaveDocument
+                )
+            }
         }
 
         // Barra de estado inferior artesanal
@@ -128,7 +157,7 @@ fun EditorScreen(
                 )
 
                 Text(
-                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+O: Abrir | Ctrl+N: Nuevo | Ctrl+B: Negrita | Ctrl+I: Cursiva]",
+                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+C/V: Copiar/Pegar | Ctrl+Z/Y: Historial | Ctrl+B/I: Estilos]",
                     fontSize = 12.sp,
                     color = ArtesanalColors.AccentBrown,
                     fontWeight = FontWeight.Medium
@@ -143,7 +172,9 @@ private fun handleKeyEvent(
     state: EditorState,
     onNew: () -> Unit,
     onOpen: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onTyping: () -> Unit,
+    onShowUi: () -> Unit
 ): Boolean {
     val isCtrl = event.isCtrlPressed
     val isShift = event.isShiftPressed
@@ -166,6 +197,31 @@ private fun handleKeyEvent(
         // Seleccionar todo
         isCtrl && event.key == Key.A -> {
             state.selectAll()
+            true
+        }
+
+        // Portapapeles del sistema operativo (Copiar, Cortar, Pegar)
+        isCtrl && event.key == Key.C -> {
+            val text = state.copySelection()
+            if (text != null) {
+                ClipboardManager.setPlainText(text)
+            }
+            true
+        }
+        isCtrl && event.key == Key.X -> {
+            val text = state.cutSelection()
+            if (text != null) {
+                ClipboardManager.setPlainText(text)
+                onTyping()
+            }
+            true
+        }
+        isCtrl && event.key == Key.V -> {
+            val text = ClipboardManager.getPlainText()
+            if (!text.isNullOrEmpty()) {
+                onTyping()
+                state.pasteText(text)
+            }
             true
         }
 
@@ -205,22 +261,26 @@ private fun handleKeyEvent(
             true
         }
 
-        // Escape: limpiar selección
+        // Escape: limpiar selección y restaurar barras de inmediato
         event.key == Key.Escape -> {
             state.clearSelection()
+            onShowUi()
             true
         }
 
-        // Acciones estructurales
+        // Acciones estructurales de escritura (activan el modo inmersión)
         event.key == Key.Backspace -> {
+            onTyping()
             state.deleteBackwards()
             true
         }
         event.key == Key.Enter -> {
+            onTyping()
             state.insertNewLine()
             true
         }
         event.key == Key.Spacebar -> {
+            onTyping()
             state.typeText(" ")
             true
         }
@@ -229,6 +289,7 @@ private fun handleKeyEvent(
         event.utf16CodePoint != 0 && !isCtrl -> {
             val char = event.utf16CodePoint.toChar()
             if (char.isDefined() && !char.isISOControl()) {
+                onTyping()
                 state.typeText(char.toString())
                 true
             } else {
