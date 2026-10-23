@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class Style(
+    val font: ArtesanalFont = ArtesanalFont.INTER,
     val isBold: Boolean = false,
     val isItalic: Boolean = false,
     val isUnderline: Boolean = false,
@@ -18,4 +19,5 @@ data class Style(
     fun toggleItalic(): Style = copy(isItalic = !isItalic)
     fun toggleUnderline(): Style = copy(isUnderline = !isUnderline)
     fun withFontSize(size: Float): Style = copy(fontSizeSp = size)
+    fun withFont(newFont: ArtesanalFont): Style = copy(font = newFont)
 }

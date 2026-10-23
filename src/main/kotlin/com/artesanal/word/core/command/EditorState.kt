@@ -184,6 +184,13 @@ class EditorState(
         }
     }
 
+    fun setFont(newFont: ArtesanalFont) {
+        activeStyle = activeStyle.withFont(newFont)
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, newFont = newFont))
+        }
+    }
+
     fun moveCursor(paragraphIndex: Int, offset: Int, expandSelection: Boolean = false) {
         val validP = paragraphIndex.coerceIn(0, (document.paragraphs.size - 1).coerceAtLeast(0))
         val maxOffset = if (document.paragraphs.isNotEmpty()) document.paragraphs[validP].length else 0

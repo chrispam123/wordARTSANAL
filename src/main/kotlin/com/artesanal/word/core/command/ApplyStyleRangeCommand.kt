@@ -9,7 +9,8 @@ class ApplyStyleRangeCommand(
     private val selection: TextSelection,
     private val toggleBold: Boolean = false,
     private val toggleItalic: Boolean = false,
-    private val newFontSize: Float? = null
+    private val newFontSize: Float? = null,
+    private val newFont: ArtesanalFont? = null
 ) : DocumentCommand {
     private var previousDocument: Document = Document()
     private var previousCursor: TextPosition = TextPosition()
@@ -39,7 +40,8 @@ class ApplyStyleRangeCommand(
                     to = range.second,
                     bold = shouldBold,
                     italic = shouldItalic,
-                    fontSize = newFontSize
+                    fontSize = newFontSize,
+                    font = newFont
                 )
                 paragraph.copy(runs = updatedRuns)
             }
@@ -90,7 +92,8 @@ class ApplyStyleRangeCommand(
         to: Int,
         bold: Boolean?,
         italic: Boolean?,
-        fontSize: Float?
+        fontSize: Float?,
+        font: ArtesanalFont?
     ): List<TextRun> {
         val result = mutableListOf<TextRun>()
         var offset = 0
@@ -104,7 +107,7 @@ class ApplyStyleRangeCommand(
                 }
                 from <= offset && to >= runEnd -> {
                     // Completamente dentro de la selección
-                    result.add(run.copy(style = transformStyle(run.style, bold, italic, fontSize)))
+                    result.add(run.copy(style = transformStyle(run.style, bold, italic, fontSize, font)))
                 }
                 else -> {
                     // Parcialmente solapado: cortar en hasta 3 partes
@@ -119,7 +122,7 @@ class ApplyStyleRangeCommand(
                         result.add(run.copy(text = beforeText))
                     }
                     if (middleText.isNotEmpty()) {
-                        result.add(TextRun(middleText, transformStyle(run.style, bold, italic, fontSize)))
+                        result.add(TextRun(middleText, transformStyle(run.style, bold, italic, fontSize, font)))
                     }
                     if (afterText.isNotEmpty()) {
                         result.add(run.copy(text = afterText))
@@ -132,11 +135,18 @@ class ApplyStyleRangeCommand(
         return mergeAdjacentRuns(result)
     }
 
-    private fun transformStyle(base: Style, bold: Boolean?, italic: Boolean?, fontSize: Float?): Style {
+    private fun transformStyle(
+        base: Style,
+        bold: Boolean?,
+        italic: Boolean?,
+        fontSize: Float?,
+        font: ArtesanalFont?
+    ): Style {
         var s = base
         if (bold != null) s = s.copy(isBold = bold)
         if (italic != null) s = s.copy(isItalic = italic)
         if (fontSize != null) s = s.copy(fontSizeSp = fontSize)
+        if (font != null) s = s.copy(font = font)
         return s
     }
 

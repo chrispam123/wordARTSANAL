@@ -5,8 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.core.model.ArtesanalFont
+import com.artesanal.word.core.model.FontCategory
 import com.artesanal.word.ui.theme.ArtesanalColors
+import com.artesanal.word.ui.theme.FontRegistry
 
 @Composable
 fun ArtesanalToolbar(
@@ -78,6 +83,14 @@ fun ArtesanalToolbar(
 
         ToolbarDivider()
 
+        // Selector de Fuentes con Intención
+        FontSelectorDropdown(
+            currentFont = editorState.activeStyle.font,
+            onFontSelected = { font -> editorState.setFont(font) }
+        )
+
+        ToolbarDivider()
+
         // Negrita (Bold)
         ToolbarToggleButton(
             label = "B",
@@ -116,6 +129,107 @@ fun ArtesanalToolbar(
             enabled = editorState.activeStyle.fontSizeSp < 96f,
             onClick = { editorState.increaseFontSize() }
         )
+    }
+}
+
+@Composable
+private fun FontSelectorDropdown(
+    currentFont: ArtesanalFont,
+    onFontSelected: (ArtesanalFont) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        // Botón selector tipográfico artesanal
+        Row(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ArtesanalColors.SelectionHighlight.copy(alpha = 0.5f))
+                .border(1.dp, ArtesanalColors.ToolbarBorder, RoundedCornerShape(8.dp))
+                .pointerInput(Unit) {
+                    detectTapGestures { expanded = !expanded }
+                }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = currentFont.displayName,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = FontRegistry.getFontFamily(currentFont),
+                color = ArtesanalColors.InkPrimary
+            )
+            Text(
+                text = "▾",
+                fontSize = 10.sp,
+                color = ArtesanalColors.AccentBrown
+            )
+        }
+
+        // Menú desplegable clasificado por intenciones
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .background(ArtesanalColors.PaperWhite)
+                .border(1.dp, ArtesanalColors.ToolbarBorder, RoundedCornerShape(8.dp))
+                .widthIn(min = 230.dp, max = 280.dp)
+        ) {
+            FontCategory.entries.forEach { category ->
+                val fontsInCategory = ArtesanalFont.entries.filter { it.category == category }
+                if (fontsInCategory.isNotEmpty()) {
+                    // Cabecera de Categoría
+                    Text(
+                        text = category.label.uppercase(),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArtesanalColors.AccentBrown,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+
+                    fontsInCategory.forEach { font ->
+                        val isSelected = font == currentFont
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = font.displayName,
+                                        fontSize = 14.sp,
+                                        fontFamily = FontRegistry.getFontFamily(font),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) ArtesanalColors.AccentBrown else ArtesanalColors.InkPrimary
+                                    )
+                                    if (isSelected) {
+                                        Text(
+                                            text = "✓",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ArtesanalColors.AccentBrown
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                onFontSelected(font)
+                                expanded = false
+                            },
+                            modifier = Modifier.background(
+                                if (isSelected) ArtesanalColors.SelectionHighlight else Color.Transparent
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

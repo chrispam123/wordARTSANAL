@@ -14,8 +14,8 @@ class ArtDocumentStorageTest {
             paragraphs = listOf(
                 Paragraph(
                     runs = listOf(
-                        TextRun("Capítulo 1: ", Style(isBold = true, fontSizeSp = 22f)),
-                        TextRun("El inicio del viaje artesanal.", Style(isItalic = true, fontSizeSp = 18f))
+                        TextRun("Capítulo 1: ", Style(font = ArtesanalFont.TRAJAN, isBold = true, fontSizeSp = 22f)),
+                        TextRun("El inicio del viaje artesanal.", Style(font = ArtesanalFont.OLIVETTI, isItalic = true, fontSizeSp = 18f))
                     ),
                     alignment = TextAlignment.CENTER
                 ),
@@ -45,11 +45,13 @@ class ArtDocumentStorageTest {
 
         val run1 = restoredDoc.paragraphs[0].runs[0]
         assertEquals("Capítulo 1: ", run1.text)
+        assertEquals(ArtesanalFont.TRAJAN, run1.style.font)
         assertTrue(run1.style.isBold)
         assertEquals(22f, run1.style.fontSizeSp)
 
         val run2 = restoredDoc.paragraphs[0].runs[1]
         assertEquals("El inicio del viaje artesanal.", run2.text)
+        assertEquals(ArtesanalFont.OLIVETTI, run2.style.font)
         assertTrue(run2.style.isItalic)
         assertEquals(18f, run2.style.fontSizeSp)
     }

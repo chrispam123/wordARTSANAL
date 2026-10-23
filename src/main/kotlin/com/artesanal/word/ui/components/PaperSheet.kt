@@ -37,6 +37,7 @@ import com.artesanal.word.core.model.Paragraph
 import com.artesanal.word.core.model.TextAlignment
 import com.artesanal.word.core.model.TextPosition
 import com.artesanal.word.ui.theme.ArtesanalColors
+import com.artesanal.word.ui.theme.FontRegistry
 
 @Composable
 fun PaperSheet(
@@ -247,6 +248,7 @@ private fun ParagraphView(
                 for (run in paragraph.runs) {
                     val runEnd = currentPos + run.length
                     val baseSpanStyle = SpanStyle(
+                        fontFamily = FontRegistry.getFontFamily(run.style.font),
                         fontWeight = if (run.style.isBold) FontWeight.Bold else FontWeight.Normal,
                         fontStyle = if (run.style.isItalic) FontStyle.Italic else FontStyle.Normal,
                         fontSize = run.style.fontSizeSp.sp,

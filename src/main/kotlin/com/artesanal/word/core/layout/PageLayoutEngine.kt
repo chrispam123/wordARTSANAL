@@ -94,8 +94,10 @@ object PageLayoutEngine {
             return lineHeight + paragraphSpacing
         }
 
-        // Ancho promedio por carácter para fuente proporcional (aprox 0.52 * fontSize)
-        val charWidth = max(maxFontSize * 0.52f, 6f)
+        // Ancho promedio por carácter (más ancho si es máquina de escribir / monospace)
+        val isMono = paragraph.runs.any { it.style.font.isMonospace }
+        val charWidthMultiplier = if (isMono) 0.60f else 0.52f
+        val charWidth = max(maxFontSize * charWidthMultiplier, 6f)
         val charsPerLine = max(1, (USABLE_PAGE_WIDTH_DP / charWidth).toInt())
 
         val lines = ceil(paragraph.length.toFloat() / charsPerLine).toInt()

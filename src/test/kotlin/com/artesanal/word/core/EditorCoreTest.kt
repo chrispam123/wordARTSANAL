@@ -1,8 +1,10 @@
 package com.artesanal.word.core
 
 import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.core.model.ArtesanalFont
 import com.artesanal.word.core.model.Document
 import com.artesanal.word.core.model.Paragraph
+import com.artesanal.word.core.model.Style
 import com.artesanal.word.core.model.TextPosition
 import com.artesanal.word.core.model.TextRun
 import kotlin.test.Test
@@ -140,5 +142,30 @@ class EditorCoreTest {
         assertEquals(1, runs.size)
         assertEquals("hola mundo", runs[0].text)
         assertTrue(runs[0].style.isBold)
+    }
+
+    @Test
+    fun testApplyFontToSelectionAndUndo() {
+        val doc = Document(paragraphs = listOf(Paragraph(listOf(TextRun("Título de Manuscrito", Style(font = ArtesanalFont.INTER))))))
+        val state = EditorState(initialDocument = doc)
+
+        // Seleccionar "Título" (offset 0 a 6)
+        state.setSelectionRange(TextPosition(0, 0), TextPosition(0, 6))
+
+        // Aplicar fuente monumental TRAJAN a la selección
+        state.setFont(ArtesanalFont.TRAJAN)
+
+        val runs = state.document.paragraphs[0].runs
+        assertEquals(2, runs.size)
+        assertEquals("Título", runs[0].text)
+        assertEquals(ArtesanalFont.TRAJAN, runs[0].style.font)
+
+        assertEquals(" de Manuscrito", runs[1].text)
+        assertEquals(ArtesanalFont.INTER, runs[1].style.font)
+
+        // Deshacer (Undo) debe restaurar la fuente original
+        state.undo()
+        assertEquals(1, state.document.paragraphs[0].runs.size)
+        assertEquals(ArtesanalFont.INTER, state.document.paragraphs[0].runs[0].style.font)
     }
 }
