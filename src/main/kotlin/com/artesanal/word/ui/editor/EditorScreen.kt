@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.core.layout.PageLayoutEngine
 import com.artesanal.word.ui.components.ArtesanalToolbar
 import com.artesanal.word.ui.components.PaperSheet
 import com.artesanal.word.ui.theme.ArtesanalColors
@@ -58,12 +59,12 @@ fun EditorScreen(
                 }
             }
     ) {
-        // Área central de lectura y escritura (Scrollable)
+        // Área central de lectura y escritura (Scrollable con margen inferior holgado)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(top = 90.dp, bottom = 64.dp),
+                .padding(top = 90.dp, bottom = 140.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             PaperSheet(editorState = editorState)
@@ -101,8 +102,15 @@ fun EditorScreen(
                 val fileStatus = if (editorState.isDirty) "$fileName ●" else fileName
                 val selectionInfo = if (editorState.hasSelection) "  [TEXTO SELECCIONADO]" else ""
 
+                val pages = remember(editorState.document) {
+                    PageLayoutEngine.layout(editorState.document)
+                }
+                val currentPage = remember(pages, editorState.cursor.paragraphIndex) {
+                    PageLayoutEngine.findPageForParagraph(pages, editorState.cursor.paragraphIndex)
+                }
+
                 Text(
-                    text = "$fileStatus  |  Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}  ·  Caracteres: ${editorState.document.totalCharacters}",
+                    text = "$fileStatus  |  Página $currentPage de ${pages.size}  ·  Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}",
                     fontSize = 12.sp,
                     color = if (editorState.isDirty) ArtesanalColors.AccentBrown else ArtesanalColors.InkSecondary,
                     fontWeight = FontWeight.Medium

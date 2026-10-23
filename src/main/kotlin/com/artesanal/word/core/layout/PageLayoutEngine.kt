@@ -1,0 +1,118 @@
+package com.artesanal.word.core.layout
+
+import com.artesanal.word.core.model.Document
+import com.artesanal.word.core.model.Paragraph
+import kotlin.math.ceil
+import kotlin.math.max
+
+/**
+ * Representa un párrafo (o fragmento de párrafo) ubicado en una página física específica.
+ * @param globalParagraphIndex El índice original del párrafo en el Document.
+ * @param paragraph El párrafo a renderizar en esta página.
+ */
+data class PageItem(
+    val globalParagraphIndex: Int,
+    val paragraph: Paragraph
+)
+
+/**
+ * Representa una hoja física discreta (A4) generada por el motor de maquetación.
+ */
+data class DocumentPage(
+    val pageNumber: Int,
+    val totalPages: Int,
+    val items: List<PageItem>
+)
+
+/**
+ * Motor de maquetación geométrica que distribuye el flujo de texto en páginas físicas A4.
+ */
+object PageLayoutEngine {
+
+    // Altura útil de contenido por página A4 (en dp lógicos, reservando márgenes y pie de página)
+    const val DEFAULT_USABLE_PAGE_HEIGHT_DP = 880f
+
+    // Ancho útil para texto dentro de los márgenes (760dp total - 128dp márgenes)
+    const val USABLE_PAGE_WIDTH_DP = 632f
+
+    /**
+     * Calcula la distribución de páginas para un documento dado.
+     */
+    fun layout(
+        document: Document,
+        usableHeightDp: Float = DEFAULT_USABLE_PAGE_HEIGHT_DP
+    ): List<DocumentPage> {
+        val rawPages = mutableListOf<MutableList<PageItem>>()
+        var currentPageItems = mutableListOf<PageItem>()
+        var currentHeightAccumulated = 0f
+
+        val paragraphs = document.paragraphs
+
+        if (paragraphs.isEmpty()) {
+            rawPages.add(mutableListOf(PageItem(0, Paragraph())))
+        } else {
+            paragraphs.forEachIndexed { index, paragraph ->
+                val paragraphHeight = estimateParagraphHeight(paragraph)
+
+                // Si añadir este párrafo excede la altura útil de la hoja y ya hay contenido en la hoja actual
+                if (currentHeightAccumulated + paragraphHeight > usableHeightDp && currentPageItems.isNotEmpty()) {
+                    rawPages.add(currentPageItems)
+                    currentPageItems = mutableListOf()
+                    currentHeightAccumulated = 0f
+                }
+
+                currentPageItems.add(PageItem(index, paragraph))
+                currentHeightAccumulated += paragraphHeight
+            }
+
+            if (currentPageItems.isNotEmpty() || rawPages.isEmpty()) {
+                rawPages.add(currentPageItems)
+            }
+        }
+
+        val totalPages = max(1, rawPages.size)
+        return rawPages.mapIndexed { pageIndex, items ->
+            DocumentPage(
+                pageNumber = pageIndex + 1,
+                totalPages = totalPages,
+                items = items
+            )
+        }
+    }
+
+    /**
+     * Estima la altura en dp que ocupará un párrafo considerando el tamaño de fuente,
+     * el interlineado y el número de líneas proyectadas según el ancho de hoja A4.
+     */
+    fun estimateParagraphHeight(paragraph: Paragraph): Float {
+        // Encontrar el tamaño de fuente máximo entre los runs del párrafo
+        val maxFontSize = paragraph.runs.maxOfOrNull { it.style.fontSizeSp } ?: 16f
+        val lineHeight = (maxFontSize * 1.55f) + 4f
+        val paragraphSpacing = 12f
+
+        if (paragraph.length == 0) {
+            return lineHeight + paragraphSpacing
+        }
+
+        // Ancho promedio por carácter para fuente proporcional (aprox 0.52 * fontSize)
+        val charWidth = max(maxFontSize * 0.52f, 6f)
+        val charsPerLine = max(1, (USABLE_PAGE_WIDTH_DP / charWidth).toInt())
+
+        val lines = ceil(paragraph.length.toFloat() / charsPerLine).toInt()
+        val totalLines = max(1, lines)
+
+        return (totalLines * lineHeight) + paragraphSpacing
+    }
+
+    /**
+     * Determina el número de página (1..N) en el que se encuentra un párrafo dado.
+     */
+    fun findPageForParagraph(pages: List<DocumentPage>, paragraphIndex: Int): Int {
+        for (page in pages) {
+            if (page.items.any { it.globalParagraphIndex == paragraphIndex }) {
+                return page.pageNumber
+            }
+        }
+        return pages.lastOrNull()?.pageNumber ?: 1
+    }
+}

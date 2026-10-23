@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.artesanal.word.ui.components
 
 import androidx.compose.animation.core.*
@@ -6,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -15,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
@@ -26,6 +31,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.core.layout.DocumentPage
+import com.artesanal.word.core.layout.PageLayoutEngine
 import com.artesanal.word.core.model.Paragraph
 import com.artesanal.word.core.model.TextAlignment
 import com.artesanal.word.core.model.TextPosition
@@ -47,30 +54,63 @@ fun PaperSheet(
         )
     )
 
-    // Contenedor de la Hoja de Papel con proporciones A4
+    // Cálculo dinámico de páginas discretas (Hojas A4)
+    val pages = remember(editorState.document) {
+        PageLayoutEngine.layout(editorState.document)
+    }
+
+    // Contenedor vertical de múltiples hojas de papel A4 sobre la mesa de trabajo
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(36.dp)
+    ) {
+        pages.forEach { page ->
+            SinglePageView(
+                page = page,
+                editorState = editorState,
+                caretAlpha = caretAlpha
+            )
+        }
+    }
+}
+
+@Composable
+private fun SinglePageView(
+    page: DocumentPage,
+    editorState: EditorState,
+    caretAlpha: Float
+) {
+    // Dimensiones fijas A4: 760dp ancho x 1075dp alto (con altura mínima para respetar proporción)
     Box(
-        modifier = modifier
-            .widthIn(min = 720.dp, max = 840.dp)
-            .defaultMinSize(minHeight = 1100.dp)
-            .shadow(elevation = 12.dp, shape = RoundedCornerShape(2.dp), spotColor = ArtesanalColors.PaperShadow)
+        modifier = Modifier
+            .width(760.dp)
+            .defaultMinSize(minHeight = 1075.dp)
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(2.dp),
+                spotColor = ArtesanalColors.PaperShadow
+            )
             .clip(RoundedCornerShape(2.dp))
             .background(ArtesanalColors.PaperWhite)
             .border(1.dp, ArtesanalColors.PaperBorder, RoundedCornerShape(2.dp))
-            .padding(horizontal = 64.dp, vertical = 72.dp)
+            .padding(horizontal = 64.dp, vertical = 64.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val paragraphs = editorState.document.paragraphs
-            paragraphs.forEachIndexed { pIndex, paragraph ->
+            page.items.forEach { item ->
+                val pIndex = item.globalParagraphIndex
                 ParagraphView(
-                    paragraph = paragraph,
+                    paragraph = item.paragraph,
                     pIndex = pIndex,
                     isCursorHere = editorState.cursor.paragraphIndex == pIndex,
                     cursorOffset = editorState.cursor.offset,
                     caretAlpha = caretAlpha,
-                    selectionRange = editorState.selection?.getParagraphRange(pIndex, paragraph.length),
+                    selectionRange = editorState.selection?.getParagraphRange(pIndex, item.paragraph.length),
                     hasGlobalSelection = editorState.hasSelection,
                     onMoveCursor = { offset ->
                         editorState.moveCursor(pIndex, offset, expandSelection = false)
@@ -83,6 +123,22 @@ fun PaperSheet(
                     }
                 )
             }
+        }
+
+        // Pie de página sutil con numeración editorial centrada
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "— Página ${page.pageNumber} de ${page.totalPages} —",
+                fontSize = 11.sp,
+                color = ArtesanalColors.InkMuted,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 1.sp
+            )
         }
     }
 }
@@ -110,9 +166,27 @@ private fun ParagraphView(
     var lastClickTime by remember { mutableStateOf(0L) }
     var lastClickPos by remember { mutableStateOf(Offset.Zero) }
 
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    if (isCursorHere) {
+        LaunchedEffect(cursorOffset, isCursorHere, pIndex) {
+            // Proyectar un colchón visual amplio por debajo (240px) y por arriba (80px)
+            // para que el cursor siempre esté centrado/visible y nunca pegado al borde
+            bringIntoViewRequester.bringIntoView(
+                Rect(
+                    left = 0f,
+                    top = -80f,
+                    right = 100f,
+                    bottom = 240f
+                )
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
             .pointerInput(paragraph) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
