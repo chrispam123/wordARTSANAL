@@ -4,15 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.artesanal.word.core.model.*
+import java.io.File
 
 /**
  * Estado reactivo del editor conectado con Compose.
- * Administra el Documento actual, la posición del Cursor, el Rango de Selección, el Estilo Activo y el Historial.
+ * Administra el Documento actual, archivo asociado, estado de guardado,
+ * la posición del Cursor, el Rango de Selección, el Estilo Activo y el Historial.
  */
 class EditorState(
-    initialDocument: Document = Document()
+    initialDocument: Document = Document(),
+    initialFile: File? = null
 ) {
     var document by mutableStateOf(initialDocument)
+        private set
+
+    var currentFile by mutableStateOf<File?>(initialFile)
+        private set
+
+    var isDirty by mutableStateOf(false)
         private set
 
     var cursor by mutableStateOf(TextPosition(0, 0))
@@ -44,6 +53,7 @@ class EditorState(
         val result = command.execute(document, cursor)
         document = result.document
         cursor = result.cursor
+        isDirty = true
         history.pushExecuted(command)
         updateHistoryFlags()
     }
@@ -54,6 +64,7 @@ class EditorState(
         document = result.document
         cursor = result.cursor
         selection = null
+        isDirty = true
         updateHistoryFlags()
     }
 
@@ -63,6 +74,33 @@ class EditorState(
         document = result.document
         cursor = result.cursor
         selection = null
+        isDirty = true
+        updateHistoryFlags()
+    }
+
+    fun markSaved(file: File) {
+        currentFile = file
+        isDirty = false
+        document = document.copy(title = file.nameWithoutExtension)
+    }
+
+    fun openDocument(newDocument: Document, file: File?) {
+        document = newDocument
+        currentFile = file
+        cursor = TextPosition(0, 0)
+        selection = null
+        history.clear()
+        isDirty = false
+        updateHistoryFlags()
+    }
+
+    fun newDocument() {
+        document = Document()
+        currentFile = null
+        cursor = TextPosition(0, 0)
+        selection = null
+        history.clear()
+        isDirty = false
         updateHistoryFlags()
     }
 

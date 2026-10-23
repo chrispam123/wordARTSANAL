@@ -23,6 +23,9 @@ import com.artesanal.word.ui.theme.ArtesanalColors
 @Composable
 fun EditorScreen(
     editorState: EditorState,
+    onNewDocument: () -> Unit = {},
+    onOpenDocument: () -> Unit = {},
+    onSaveDocument: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -41,8 +44,14 @@ fun EditorScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
-                    handleKeyEvent(event, editorState)
-                } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab)) {
+                    handleKeyEvent(
+                        event = event,
+                        state = editorState,
+                        onNew = onNewDocument,
+                        onOpen = onOpenDocument,
+                        onSave = onSaveDocument
+                    )
+                } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
                     true
                 } else {
                     false
@@ -67,7 +76,12 @@ fun EditorScreen(
                 .padding(top = 20.dp),
             contentAlignment = Alignment.Center
         ) {
-            ArtesanalToolbar(editorState = editorState)
+            ArtesanalToolbar(
+                editorState = editorState,
+                onNewDocument = onNewDocument,
+                onOpenDocument = onOpenDocument,
+                onSaveDocument = onSaveDocument
+            )
         }
 
         // Barra de estado inferior artesanal
@@ -83,21 +97,19 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val selectionInfo = if (editorState.hasSelection) {
-                    "  [TEXTO SELECCIONADO]"
-                } else {
-                    ""
-                }
+                val fileName = editorState.currentFile?.name ?: "Sin título.art"
+                val fileStatus = if (editorState.isDirty) "$fileName ●" else fileName
+                val selectionInfo = if (editorState.hasSelection) "  [TEXTO SELECCIONADO]" else ""
 
                 Text(
-                    text = "Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}  ·  Caracteres: ${editorState.document.totalCharacters}",
+                    text = "$fileStatus  |  Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}  ·  Caracteres: ${editorState.document.totalCharacters}",
                     fontSize = 12.sp,
-                    color = if (editorState.hasSelection) ArtesanalColors.AccentBrown else ArtesanalColors.InkSecondary,
+                    color = if (editorState.isDirty) ArtesanalColors.AccentBrown else ArtesanalColors.InkSecondary,
                     fontWeight = FontWeight.Medium
                 )
 
                 Text(
-                    text = "wordARTESANAL v1.1 — [Shift+Flechas: Seleccionar | Ctrl+A: Todo | Ctrl+B: Negrita]",
+                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+O: Abrir | Ctrl+N: Nuevo | Ctrl+B: Negrita]",
                     fontSize = 12.sp,
                     color = ArtesanalColors.AccentBrown,
                     fontWeight = FontWeight.Medium
@@ -107,18 +119,38 @@ fun EditorScreen(
     }
 }
 
-private fun handleKeyEvent(event: KeyEvent, state: EditorState): Boolean {
+private fun handleKeyEvent(
+    event: KeyEvent,
+    state: EditorState,
+    onNew: () -> Unit,
+    onOpen: () -> Unit,
+    onSave: () -> Unit
+): Boolean {
     val isCtrl = event.isCtrlPressed
     val isShift = event.isShiftPressed
 
     return when {
+        // Atajos de persistencia y archivo
+        isCtrl && event.key == Key.S -> {
+            onSave()
+            true
+        }
+        isCtrl && event.key == Key.O -> {
+            onOpen()
+            true
+        }
+        isCtrl && event.key == Key.N -> {
+            onNew()
+            true
+        }
+
         // Seleccionar todo
         isCtrl && event.key == Key.A -> {
             state.selectAll()
             true
         }
 
-        // Atajos con Ctrl
+        // Atajos de edición
         isCtrl && event.key == Key.Z -> {
             state.undo()
             true
@@ -167,6 +199,10 @@ private fun handleKeyEvent(event: KeyEvent, state: EditorState): Boolean {
         }
         event.key == Key.Enter -> {
             state.insertNewLine()
+            true
+        }
+        event.key == Key.Spacebar -> {
+            state.typeText(" ")
             true
         }
 

@@ -1,9 +1,12 @@
 package com.artesanal.word.core.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Representa los atributos tipográficos de un fragmento de texto.
  * Es inmutable para garantizar la previsibilidad en el modelo de datos.
  */
+@Serializable
 data class Style(
     val isBold: Boolean = false,
     val isItalic: Boolean = false,

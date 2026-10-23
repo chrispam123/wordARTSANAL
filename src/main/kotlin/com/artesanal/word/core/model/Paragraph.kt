@@ -1,5 +1,8 @@
 package com.artesanal.word.core.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class TextAlignment {
     LEFT,
     CENTER,
@@ -11,6 +14,7 @@ enum class TextAlignment {
  * Paragraph representa un bloque de texto que termina con un salto de línea (Enter).
  * Contiene una lista de TextRuns y atributos de bloque como la alineación.
  */
+@Serializable
 data class Paragraph(
     val runs: List<TextRun> = listOf(TextRun("")),
     val alignment: TextAlignment = TextAlignment.LEFT,

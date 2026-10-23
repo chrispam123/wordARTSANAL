@@ -113,4 +113,32 @@ class EditorCoreTest {
         )
         assertEquals(7, doc.totalWords)
     }
+
+    @Test
+    fun testTypingWithActiveStyleAndSpaces() {
+        val doc = Document(paragraphs = listOf(Paragraph(listOf(TextRun("")))))
+        val state = EditorState(initialDocument = doc)
+
+        // Activar negrita antes de escribir
+        state.toggleBold()
+        assertTrue(state.activeStyle.isBold)
+
+        // Escribir palabra
+        state.typeText("hola")
+        assertTrue(state.activeStyle.isBold)
+
+        // Escribir espacio
+        state.typeText(" ")
+        assertTrue(state.activeStyle.isBold)
+
+        // Escribir segunda palabra
+        state.typeText("mundo")
+        assertTrue(state.activeStyle.isBold)
+
+        assertEquals("hola mundo", state.document.paragraphs[0].plainText)
+        val runs = state.document.paragraphs[0].runs
+        assertEquals(1, runs.size)
+        assertEquals("hola mundo", runs[0].text)
+        assertTrue(runs[0].style.isBold)
+    }
 }
