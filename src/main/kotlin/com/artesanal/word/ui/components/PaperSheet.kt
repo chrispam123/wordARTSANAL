@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -82,26 +83,59 @@ private fun SinglePageView(
     editorState: EditorState,
     caretAlpha: Float
 ) {
-    // Dimensiones fijas A4: 760dp ancho x 1075dp alto (con altura mínima para respetar proporción)
+    // Geometría editorial de autor
+    val marginX = 80.dp       // Posición de la línea de margen vertical
+    val contentTop = 70.dp    // Inicio del bloque de texto
+    val lineStep = 28.dp      // Altura del renglón
+    val baselineOffset = 22.dp // Posición exacta de la línea de base dentro del renglón
+
     Box(
         modifier = Modifier
             .width(760.dp)
             .defaultMinSize(minHeight = 1075.dp)
             .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(2.dp),
+                elevation = 12.dp,
+                shape = RoundedCornerShape(3.dp),
                 spotColor = ArtesanalColors.PaperShadow
             )
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
             .background(ArtesanalColors.PaperWhite)
-            .border(1.dp, ArtesanalColors.PaperBorder, RoundedCornerShape(2.dp))
-            .padding(horizontal = 64.dp, vertical = 64.dp)
+            .border(1.dp, ArtesanalColors.PaperBorder, RoundedCornerShape(3.dp))
+            .drawBehind {
+                val marginXPx = marginX.toPx()
+                val lineStepPx = lineStep.toPx()
+                val firstBaselinePx = (contentTop + baselineOffset).toPx()
+                val pageWidth = size.width
+                val pageHeight = size.height
+
+                // 1. Renglones horizontales (nacen desde la línea de margen hacia la derecha)
+                // El margen izquierdo queda completamente limpio y liso como en los cuadernos de autor
+                var currentY = firstBaselinePx
+                while (currentY < pageHeight - 50.dp.toPx()) {
+                    drawLine(
+                        color = ArtesanalColors.RuledLine,
+                        start = Offset(marginXPx, currentY),
+                        end = Offset(pageWidth, currentY),
+                        strokeWidth = 1f
+                    )
+                    currentY += lineStepPx
+                }
+
+                // 2. Línea de margen vertical (protagonista solitaria, sin cortes horizontales rígidos)
+                drawLine(
+                    color = ArtesanalColors.MarginLine,
+                    start = Offset(marginXPx, 0f),
+                    end = Offset(marginXPx, pageHeight),
+                    strokeWidth = 1.2f
+                )
+            }
+            .padding(start = 94.dp, end = 64.dp, top = contentTop, bottom = 54.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.Top
         ) {
             page.items.forEach { item ->
                 val pIndex = item.globalParagraphIndex
@@ -171,8 +205,6 @@ private fun ParagraphView(
 
     if (isCursorHere) {
         LaunchedEffect(cursorOffset, isCursorHere, pIndex) {
-            // Proyectar un colchón visual amplio por debajo (240px) y por arriba (80px)
-            // para que el cursor siempre esté centrado/visible y nunca pegado al borde
             bringIntoViewRequester.bringIntoView(
                 Rect(
                     left = 0f,
@@ -222,19 +254,19 @@ private fun ParagraphView(
                     }
                 }
             }
-            .padding(vertical = 2.dp)
     ) {
         if (paragraph.length == 0) {
-            // Párrafo completamente vacío (hoja limpia, sin texto fantasma)
+            // Renglón vacío en la pauta (altura idéntica al paso de renglón: 28dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(26.dp),
+                    .height(28.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 if (isCursorHere && !hasGlobalSelection) {
                     Box(
                         modifier = Modifier
+                            .padding(top = 2.dp)
                             .width(2.dp)
                             .height(20.dp)
                             .background(ArtesanalColors.AccentBrown.copy(alpha = caretAlpha))
@@ -278,7 +310,7 @@ private fun ParagraphView(
             Text(
                 text = annotatedString,
                 textAlign = textAlign,
-                lineHeight = 24.sp,
+                lineHeight = 28.sp,
                 onTextLayout = { result ->
                     textLayoutResult = result
                 },

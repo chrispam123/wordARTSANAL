@@ -25,15 +25,19 @@ data class DocumentPage(
 )
 
 /**
- * Motor de maquetación geométrica que distribuye el flujo de texto en páginas físicas A4.
+ * Motor de maquetación geométrica que distribuye el flujo de texto en páginas físicas A4
+ * sincronizado con la pauta de renglones del papel artesanal.
  */
 object PageLayoutEngine {
 
-    // Altura útil de contenido por página A4 (en dp lógicos, reservando márgenes y pie de página)
-    const val DEFAULT_USABLE_PAGE_HEIGHT_DP = 880f
+    // Altura útil de renglones por página A4 (en dp lógicos, reservando cabecera y pie de página)
+    const val DEFAULT_USABLE_PAGE_HEIGHT_DP = 890f
 
-    // Ancho útil para texto dentro de los márgenes (760dp total - 128dp márgenes)
-    const val USABLE_PAGE_WIDTH_DP = 632f
+    // Ancho útil para texto dentro de la columna (760dp total - 94dp margen izquierdo - 64dp margen derecho)
+    const val USABLE_PAGE_WIDTH_DP = 602f
+
+    // Altura fija de cada renglón pautado en el papel
+    const val RULED_LINE_HEIGHT_DP = 28f
 
     /**
      * Calcula la distribución de páginas para un documento dado.
@@ -82,28 +86,24 @@ object PageLayoutEngine {
 
     /**
      * Estima la altura en dp que ocupará un párrafo considerando el tamaño de fuente,
-     * el interlineado y el número de líneas proyectadas según el ancho de hoja A4.
+     * el ritmo de renglones pautados y el número de líneas según el ancho de columna A4.
      */
     fun estimateParagraphHeight(paragraph: Paragraph): Float {
-        // Encontrar el tamaño de fuente máximo entre los runs del párrafo
         val maxFontSize = paragraph.runs.maxOfOrNull { it.style.fontSizeSp } ?: 16f
-        val lineHeight = (maxFontSize * 1.55f) + 4f
-        val paragraphSpacing = 12f
+        val linesPerGridRow = ceil(maxFontSize / 20f).toInt().coerceAtLeast(1)
+        val lineGridHeight = RULED_LINE_HEIGHT_DP * linesPerGridRow
 
         if (paragraph.length == 0) {
-            return lineHeight + paragraphSpacing
+            return lineGridHeight
         }
 
-        // Ancho promedio por carácter (más ancho si es máquina de escribir / monospace)
         val isMono = paragraph.runs.any { it.style.font.isMonospace }
         val charWidthMultiplier = if (isMono) 0.60f else 0.52f
         val charWidth = max(maxFontSize * charWidthMultiplier, 6f)
         val charsPerLine = max(1, (USABLE_PAGE_WIDTH_DP / charWidth).toInt())
 
-        val lines = ceil(paragraph.length.toFloat() / charsPerLine).toInt()
-        val totalLines = max(1, lines)
-
-        return (totalLines * lineHeight) + paragraphSpacing
+        val textLines = ceil(paragraph.length.toFloat() / charsPerLine).toInt().coerceAtLeast(1)
+        return textLines * lineGridHeight
     }
 
     /**
