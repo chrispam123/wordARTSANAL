@@ -24,4 +24,8 @@ object ArtesanalColors {
     val PaperShadow = Color(0x18000000)
     val ToolbarBackground = Color(0xEEFFFFFF)
     val ToolbarBorder = Color(0xFFE2DDD5)
+
+    // Pauta editorial y líneas de cuaderno de autor
+    val MarginLine = Color(0x45A04842) // Carmín / terracota apagado y noble, como tinta absorbida
+    val RuledLine = Color(0x12221F1D)  // Filigrana de renglón en grafito ultra-suave y sutil
 }

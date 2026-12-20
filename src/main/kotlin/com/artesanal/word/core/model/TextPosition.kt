@@ -30,4 +30,23 @@ data class TextSelection(
 
     val normalizedEnd: TextPosition
         get() = if (start <= end) end else start
+
+    /**
+     * Devuelve el rango [fromOffset, toOffset] afectado en un párrafo específico,
+     * o null si este párrafo no forma parte de la selección.
+     */
+    fun getParagraphRange(pIndex: Int, pLength: Int): Pair<Int, Int>? {
+        if (isCollapsed) return null
+        val nStart = normalizedStart
+        val nEnd = normalizedEnd
+
+        if (pIndex < nStart.paragraphIndex || pIndex > nEnd.paragraphIndex) {
+            return null
+        }
+
+        val from = if (pIndex == nStart.paragraphIndex) nStart.offset else 0
+        val to = if (pIndex == nEnd.paragraphIndex) nEnd.offset else pLength
+
+        return if (from <= to) Pair(from, to) else null
+    }
 }

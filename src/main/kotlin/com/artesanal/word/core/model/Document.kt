@@ -1,8 +1,11 @@
 package com.artesanal.word.core.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Representa las dimensiones físicas y márgenes de la hoja de papel.
  */
+@Serializable
 data class PageFormat(
     val widthMm: Float = 210f,   // A4: 210mm
     val heightMm: Float = 297f,  // A4: 297mm
@@ -15,11 +18,11 @@ data class PageFormat(
 /**
  * Raíz del modelo de documento. Es completamente inmutable.
  */
+@Serializable
 data class Document(
     val title: String = "Documento Artesanal",
     val paragraphs: List<Paragraph> = listOf(
-        Paragraph(listOf(TextRun("Bienvenido a tu Procesador de Texto Artesanal."))),
-        Paragraph(listOf(TextRun("Comienza a escribir con un diseño pensado para la concentración.")))
+        Paragraph(listOf(TextRun("")))
     ),
     val pageFormat: PageFormat = PageFormat()
 ) {

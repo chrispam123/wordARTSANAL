@@ -1,0 +1,53 @@
+name: CI — Build, Tests y Empaquetado Windows
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-windows:
+    name: Test, EXE Portable y MSIX (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ejecutar suite de tests
+        run: .\gradlew.bat test --no-daemon
+
+      - name: Construir ejecutable distribuible (.exe)
+        run: .\gradlew.bat createDistributable --no-daemon
+
+      - name: Empaquetar MSIX de verificación (sin firma)
+        run: powershell -ExecutionPolicy Bypass -File .\packaging\msix\build_msix.ps1
+
+      - name: Comprimir versión portable (.zip)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path build\dist -Force | Out-Null
+          Compress-Archive -Path build\compose\binaries\main\app\wordARTESANAL\* -DestinationPath build\dist\wordARTESANAL-windows-portable.zip -Force
+
+      - name: Subir artefactos de CI
+        uses: actions/upload-artifact@v4
+        with:
+          name: wordARTESANAL-ci-${{ github.sha }}
+          path: |
+            build/msix/*.msix
+            build/dist/wordARTESANAL-windows-portable.zip
+          retention-days: 14
