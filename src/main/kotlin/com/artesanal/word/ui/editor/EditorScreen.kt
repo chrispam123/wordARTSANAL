@@ -167,7 +167,7 @@ fun EditorScreen(
     }
 }
 
-private fun handleKeyEvent(
+internal fun handleKeyEvent(
     event: KeyEvent,
     state: EditorState,
     onNew: () -> Unit,

@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -43,7 +44,11 @@ import com.artesanal.word.ui.theme.FontRegistry
 @Composable
 fun PaperSheet(
     editorState: EditorState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    paperBackground: Color = ArtesanalColors.PaperWhite,
+    ruledLineColor: Color = ArtesanalColors.RuledLine,
+    marginLineColor: Color = ArtesanalColors.MarginLine,
+    shadowColor: Color = ArtesanalColors.PaperShadow
 ) {
     // Animación suave de parpadeo del cursor artesanal (caret)
     val infiniteTransition = rememberInfiniteTransition()
@@ -71,7 +76,11 @@ fun PaperSheet(
             SinglePageView(
                 page = page,
                 editorState = editorState,
-                caretAlpha = caretAlpha
+                caretAlpha = caretAlpha,
+                paperBackground = paperBackground,
+                ruledLineColor = ruledLineColor,
+                marginLineColor = marginLineColor,
+                shadowColor = shadowColor
             )
         }
     }
@@ -81,7 +90,11 @@ fun PaperSheet(
 private fun SinglePageView(
     page: DocumentPage,
     editorState: EditorState,
-    caretAlpha: Float
+    caretAlpha: Float,
+    paperBackground: Color = ArtesanalColors.PaperWhite,
+    ruledLineColor: Color = ArtesanalColors.RuledLine,
+    marginLineColor: Color = ArtesanalColors.MarginLine,
+    shadowColor: Color = ArtesanalColors.PaperShadow
 ) {
     // Geometría editorial de autor
     val marginX = 80.dp       // Posición de la línea de margen vertical
@@ -96,10 +109,10 @@ private fun SinglePageView(
             .shadow(
                 elevation = 12.dp,
                 shape = RoundedCornerShape(3.dp),
-                spotColor = ArtesanalColors.PaperShadow
+                spotColor = shadowColor
             )
             .clip(RoundedCornerShape(3.dp))
-            .background(ArtesanalColors.PaperWhite)
+            .background(paperBackground)
             .border(1.dp, ArtesanalColors.PaperBorder, RoundedCornerShape(3.dp))
             .drawBehind {
                 val marginXPx = marginX.toPx()
@@ -113,7 +126,7 @@ private fun SinglePageView(
                 var currentY = firstBaselinePx
                 while (currentY < pageHeight - 50.dp.toPx()) {
                     drawLine(
-                        color = ArtesanalColors.RuledLine,
+                        color = ruledLineColor,
                         start = Offset(marginXPx, currentY),
                         end = Offset(pageWidth, currentY),
                         strokeWidth = 1f
@@ -123,7 +136,7 @@ private fun SinglePageView(
 
                 // 2. Línea de margen vertical (protagonista solitaria, sin cortes horizontales rígidos)
                 drawLine(
-                    color = ArtesanalColors.MarginLine,
+                    color = marginLineColor,
                     start = Offset(marginXPx, 0f),
                     end = Offset(marginXPx, pageHeight),
                     strokeWidth = 1.2f
