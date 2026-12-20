@@ -1,4 +1,4 @@
-package com.artesanal.word.mockup
+package com.artesanal.word.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -50,40 +50,40 @@ object ArtisticWorlds {
 
     /**
      * MUNDO 1: Taller Ferroviario & Manila Tostado
-     * Inspirado en la etiqueta aérea filipina (formulario1) y el billete de tren británico (formulario2).
+     * Inspirado en la etiqueta aérea filipina y el billete de tren británico.
      */
     val Mundo1_Ferroviario = ArtisticWorld(
         id = 1,
         name = "1. Taller Ferroviario",
         concept = "Cartulina Manila Tostada · Ocre Ámbar · Sello Lacre Carmín · Mesa Lino Crudo",
-        workspaceBackground = Color(0xFFE5DFD2), // Lino crudo de taller
-        paperBackground = Color(0xFFFFFDF8),     // Algodón puro marfil
+        workspaceBackground = Color(0xFFE5DFD2),
+        paperBackground = Color(0xFFFFFDF8),
         ruledLineColor = Color(0x181C1917),
         marginLineColor = Color(0x40A0423A),
-        ticketBackground = Color(0xFFF7E6B5),    // Amarillo manila tostado vibrante
-        ticketBorder = Color(0xFFCDB57B),        // Borde ocre seco de imprenta
-        inkPrimary = Color(0xFF1E1B18),          // Tinta carbón pura
-        inkMuted = Color(0xFF7E6F54),            // Tinta de micro-etiqueta ocre
+        ticketBackground = Color(0xFFF7E6B5),
+        ticketBorder = Color(0xFFCDB57B),
+        inkPrimary = Color(0xFF1E1B18),
+        inkMuted = Color(0xFF7E6F54),
         buttonBorder = Color(0xFFBFA76F),
-        buttonBackground = Color(0x30FFFFFF),    // Pátina traslúcida sobre el manila
+        buttonBackground = Color(0x30FFFFFF),
         pressedTint = Color(0x1F000000),
-        stampDirtyText = Color(0xFFB83226),      // Carmín lacre vivo
+        stampDirtyText = Color(0xFFB83226),
         stampDirtyBg = Color(0x18B83226),
         stampDirtyBorder = Color(0xFFB83226),
-        stampSavedText = Color(0xFF286D48),      // Verde esmeralda de imprenta
+        stampSavedText = Color(0xFF286D48),
         stampSavedBg = Color(0x14286D48),
         stampSavedBorder = Color(0xFF286D48),
         perforationColor = Color(0xFFBAA375),
         shadowColor = Color(0x28000000),
         // Panel Cubista
-        panelBg = Color(0xFFF5EEDB),             // Cartulina manila gruesa
-        panelBorder = Color(0xFF1E1B18),         // Trazo negro carbón nítido
-        lapelBg = Color(0xFFE8D397),              // Solapa ocre tostado cálido
+        panelBg = Color(0xFFF5EEDB),
+        panelBorder = Color(0xFF1E1B18),
+        lapelBg = Color(0xFFE8D397),
         lapelBorder = Color(0xFF1E1B18),
         lapelText = Color(0xFF1E1B18),
         buttonRingOuter = Color(0xFFB8A066),
         buttonRingInner = Color(0xFF8A723D),
-        buttonActiveBg = Color(0xFFB83226),      // Rojo lacre encendido al activar
+        buttonActiveBg = Color(0xFFB83226),
         buttonActiveRing = Color(0xFFFFFDF8),
         buttonActiveText = Color(0xFFFFFDF8),
         buttonInactiveBg = Color(0x40E8D397),
@@ -92,40 +92,40 @@ object ArtisticWorlds {
 
     /**
      * MUNDO 2: Sastrería & Satén Coral
-     * Inspirado exactamente en la referencia del satén rosa salmón drapeado sobre paño negro carbón.
+     * Inspirado en el satén rosa salmón drapeado sobre paño negro carbón.
      */
     val Mundo2_Sastreria = ArtisticWorld(
         id = 2,
         name = "2. Sastrería Satén Coral",
         concept = "Mesa Terciopelo Carbón Noche · Billete Satén Salmón Coral Vivo · Tinta Noche",
-        workspaceBackground = Color(0xFF1B181A), // Paño carbón medianoche aterciopelado
-        paperBackground = Color(0xFFFAF7EE),     // Papel iluminado en el centro del taller
+        workspaceBackground = Color(0xFF1B181A),
+        paperBackground = Color(0xFFFAF7EE),
         ruledLineColor = Color(0x181C1917),
         marginLineColor = Color(0x40A0423A),
-        ticketBackground = Color(0xFFDE675B),    // Satén Rosa Salmón / Coral cálido y luminoso de la foto
-        ticketBorder = Color(0xFFB9473D),        // Pespunte de dobladillo sastre
-        inkPrimary = Color(0xFF1A1416),          // Tinta carbón noche profunda pura
-        inkMuted = Color(0xFF6E2822),            // Tinta burdeos / pardo de sastre
+        ticketBackground = Color(0xFFDE675B),
+        ticketBorder = Color(0xFFB9473D),
+        inkPrimary = Color(0xFF1A1416),
+        inkMuted = Color(0xFF6E2822),
         buttonBorder = Color(0xFFB5453B),
-        buttonBackground = Color(0x24FFFFFF),    // Brillo satinado traslúcido sobre el coral
-        pressedTint = Color(0x24000000),         // Hendidura de presión
-        stampDirtyText = Color(0xFFFFF2EF),      // Blanco hueso sobre carmín intenso
+        buttonBackground = Color(0x24FFFFFF),
+        pressedTint = Color(0x24000000),
+        stampDirtyText = Color(0xFFFFF2EF),
         stampDirtyBg = Color(0xC08E2319),
         stampDirtyBorder = Color(0xFF8E2319),
-        stampSavedText = Color(0xFF0F381F),      // Verde botella oscuro de alta sastrería
+        stampSavedText = Color(0xFF0F381F),
         stampSavedBg = Color(0x28FFFFFF),
         stampSavedBorder = Color(0xFF0F381F),
         perforationColor = Color(0xFFB5453B),
         shadowColor = Color(0x55000000),
         // Panel Cubista
-        panelBg = Color(0xFF1E191C),             // Chaqueta terciopelo noche
-        panelBorder = Color(0xFFDE675B),         // Borde en satén coral vivo
-        lapelBg = Color(0xFFDE675B),              // Solapa en satén coral vivo
+        panelBg = Color(0xFF1E191C),
+        panelBorder = Color(0xFFDE675B),
+        lapelBg = Color(0xFFDE675B),
         lapelBorder = Color(0xFF1A1416),
         lapelText = Color(0xFF1A1416),
-        buttonRingOuter = Color(0xFFDE675B),     // Halos de hilo coral dibujados
+        buttonRingOuter = Color(0xFFDE675B),
         buttonRingInner = Color(0xFFFFA69B),
-        buttonActiveBg = Color(0xFFDE675B),      // Botón forrado en satén coral
+        buttonActiveBg = Color(0xFFDE675B),
         buttonActiveRing = Color(0xFFFFF0EE),
         buttonActiveText = Color(0xFF1A1416),
         buttonInactiveBg = Color(0x35DE675B),
@@ -134,40 +134,40 @@ object ArtisticWorlds {
 
     /**
      * MUNDO 3: Pase de Tránsito Europeo (RATP / Metro París)
-     * Inspirado en los billetes franceses color-coded (formulario3.jpg).
+     * Inspirado en los billetes franceses de transporte.
      */
     val Mundo3_TransitoEuropeo = ArtisticWorld(
         id = 3,
         name = "3. Tránsito Europeo",
         concept = "Billete Azul Cobalto Ultramar · Sellos Amarillo Sol y Carmín · Mesa Postal",
-        workspaceBackground = Color(0xFFEDE6D8), // Arena de imprenta postal
-        paperBackground = Color(0xFFFFFDF9),     // Papel secante editorial
+        workspaceBackground = Color(0xFFEDE6D8),
+        paperBackground = Color(0xFFFFFDF9),
         ruledLineColor = Color(0x161C1917),
         marginLineColor = Color(0x3DB83226),
-        ticketBackground = Color(0xFF1B5383),    // Azul Cobalto Ultramar de billete RATP
-        ticketBorder = Color(0xFF133F65),        // Borde azul marino profundo
-        inkPrimary = Color(0xFFFFFFFF),          // Blanco tipográfico puro
-        inkMuted = Color(0xFFA5CCE6),            // Azul cielo técnico
+        ticketBackground = Color(0xFF1B5383),
+        ticketBorder = Color(0xFF133F65),
+        inkPrimary = Color(0xFFFFFFFF),
+        inkMuted = Color(0xFFA5CCE6),
         buttonBorder = Color(0xFF3874A3),
         buttonBackground = Color(0x20000000),
         pressedTint = Color(0x2EFFFFFF),
-        stampDirtyText = Color(0xFFFFA69E),      // Carmín luminoso señalética
+        stampDirtyText = Color(0xFFFFA69E),
         stampDirtyBg = Color(0x28FFA69E),
         stampDirtyBorder = Color(0xFFFFA69E),
-        stampSavedText = Color(0xFFF6C954),      // Amarillo sol dorado de billete
+        stampSavedText = Color(0xFFF6C954),
         stampSavedBg = Color(0x24F6C954),
         stampSavedBorder = Color(0xFFF6C954),
         perforationColor = Color(0xFF5A91BA),
         shadowColor = Color(0x35000000),
         // Panel Cubista
-        panelBg = Color(0xFF133E64),             // Chaqueta azul marino marinera
+        panelBg = Color(0xFF133E64),
         panelBorder = Color(0xFF0E2A44),
-        lapelBg = Color(0xFFF6C954),              // Solapa amarillo sol dorado
+        lapelBg = Color(0xFFF6C954),
         lapelBorder = Color(0xFF0E2A44),
         lapelText = Color(0xFF0E2A44),
-        buttonRingOuter = Color(0xFFF6C954),     // Halos serigrafiados en oro sol
+        buttonRingOuter = Color(0xFFF6C954),
         buttonRingInner = Color(0xFFFFFFFF),
-        buttonActiveBg = Color(0xFFF6C954),      // Botón amarillo sol brillante
+        buttonActiveBg = Color(0xFFF6C954),
         buttonActiveRing = Color(0xFF133E64),
         buttonActiveText = Color(0xFF133E64),
         buttonInactiveBg = Color(0x30F6C954),

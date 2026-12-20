@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -41,6 +43,20 @@ import com.artesanal.word.core.model.TextAlignment
 import com.artesanal.word.core.model.TextPosition
 import com.artesanal.word.ui.theme.ArtesanalColors
 import com.artesanal.word.ui.theme.FontRegistry
+import kotlin.math.abs
+
+/**
+ * Registro espacial de cada párrafo en coordenadas locales del contenedor de PaperSheet.
+ * Permite selección fluida multi-párrafo y multi-página en cualquier dirección (arriba↔abajo).
+ */
+private class ParagraphGeometry(
+    val paragraphIndex: Int,
+    var leftX: Float = 0f,
+    var topY: Float = 0f,
+    var bottomY: Float = 0f,
+    var textLength: Int = 0,
+    var layoutResult: TextLayoutResult? = null
+)
 
 @Composable
 fun PaperSheet(
@@ -49,7 +65,8 @@ fun PaperSheet(
     paperBackground: Color = ArtesanalColors.PaperWhite,
     ruledLineColor: Color = ArtesanalColors.RuledLine,
     marginLineColor: Color = ArtesanalColors.MarginLine,
-    shadowColor: Color = ArtesanalColors.PaperShadow
+    shadowColor: Color = ArtesanalColors.PaperShadow,
+    onRequestFocus: () -> Unit = {}
 ) {
     // Animación suave de parpadeo del cursor artesanal (caret)
     val infiniteTransition = rememberInfiniteTransition()
@@ -67,9 +84,120 @@ fun PaperSheet(
         PageLayoutEngine.layout(editorState.document)
     }
 
-    // Contenedor vertical de múltiples hojas de papel A4 sobre la mesa de trabajo
+    // Coordenadas raíz del documento y mapa de geometría de todos los párrafos visibles
+    var sheetCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val geometryMap = remember { mutableMapOf<Int, ParagraphGeometry>() }
+
+    // Traduce cualquier coordenada (x, y) del ratón sobre PaperSheet a TextPosition(párrafo, carácter)
+    fun hitTest(pos: Offset): TextPosition {
+        val entries = geometryMap.values.sortedBy { it.paragraphIndex }
+        if (entries.isEmpty()) return TextPosition(0, 0)
+
+        val first = entries.first()
+        val last = entries.last()
+
+        // Si el ratón arrastra por encima del primer renglón, ancla al inicio del documento
+        if (pos.y < first.topY) {
+            return TextPosition(first.paragraphIndex, 0)
+        }
+        // Si el ratón arrastra por debajo del último renglón, ancla al final del documento
+        if (pos.y > last.bottomY) {
+            return TextPosition(last.paragraphIndex, last.textLength)
+        }
+
+        // Buscar el párrafo que contiene pos.y, o el más cercano verticalmente (por ejemplo en el hueco entre páginas)
+        val target = entries.firstOrNull { pos.y in it.topY..it.bottomY }
+            ?: entries.minByOrNull { entry ->
+                val midY = (entry.topY + entry.bottomY) * 0.5f
+                abs(pos.y - midY)
+            }
+            ?: last
+
+        val layout = target.layoutResult
+        if (target.textLength == 0 || layout == null) {
+            return TextPosition(target.paragraphIndex, 0)
+        }
+
+        val maxLocalY = (target.bottomY - target.topY - 1f).coerceAtLeast(0f)
+        val localPos = Offset(
+            x = pos.x - target.leftX,
+            y = (pos.y - target.topY).coerceIn(0f, maxLocalY)
+        )
+        val offset = layout.getOffsetForPosition(localPos).coerceIn(0, target.textLength)
+        return TextPosition(target.paragraphIndex, offset)
+    }
+
+    var lastClickTime by remember { mutableStateOf(0L) }
+    var lastClickPos by remember { mutableStateOf(Offset.Zero) }
+    var clickCount by remember { mutableStateOf(0) }
+
+    // Contenedor vertical unificado de páginas A4 con detector de gestos global
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { sheetCoords = it }
+            .pointerInput(editorState) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    onRequestFocus()
+
+                    val startPos = hitTest(down.position)
+                    val now = System.currentTimeMillis()
+                    val isConsecutiveClick = (now - lastClickTime) < 400L &&
+                        (down.position - lastClickPos).getDistance() < 35f
+
+                    clickCount = if (isConsecutiveClick) ((clickCount % 3) + 1) else 1
+                    lastClickTime = now
+                    lastClickPos = down.position
+
+                    val clickedParagraph = editorState.document.paragraphs.getOrNull(startPos.paragraphIndex)
+
+                    when (clickCount) {
+                        2 -> {
+                            // Doble clic: seleccionar palabra completa
+                            if (clickedParagraph != null && clickedParagraph.length > 0) {
+                                val (wStart, wEnd) = clickedParagraph.getWordBoundariesAt(startPos.offset)
+                                editorState.setSelectionRange(
+                                    TextPosition(startPos.paragraphIndex, wStart),
+                                    TextPosition(startPos.paragraphIndex, wEnd)
+                                )
+                            } else {
+                                editorState.moveCursor(startPos.paragraphIndex, startPos.offset, expandSelection = false)
+                            }
+                        }
+                        3 -> {
+                            // Triple clic: seleccionar párrafo completo
+                            if (clickedParagraph != null && clickedParagraph.length > 0) {
+                                editorState.setSelectionRange(
+                                    TextPosition(startPos.paragraphIndex, 0),
+                                    TextPosition(startPos.paragraphIndex, clickedParagraph.length)
+                                )
+                            } else {
+                                editorState.moveCursor(startPos.paragraphIndex, startPos.offset, expandSelection = false)
+                            }
+                        }
+                        else -> {
+                            // Clic simple: colocar cursor exacto y preparar arrastre libre en cualquier dirección
+                            editorState.moveCursor(startPos.paragraphIndex, startPos.offset, expandSelection = false)
+                        }
+                    }
+
+                    var hasDragged = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (change.pressed) {
+                            val currentPos = hitTest(change.position)
+                            val movedEnough = (change.position - down.position).getDistance() > 4f
+                            if (hasDragged || (movedEnough && currentPos != startPos)) {
+                                hasDragged = true
+                                editorState.setSelectionRange(startPos, currentPos)
+                                change.consume()
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(36.dp)
     ) {
@@ -81,7 +209,9 @@ fun PaperSheet(
                 paperBackground = paperBackground,
                 ruledLineColor = ruledLineColor,
                 marginLineColor = marginLineColor,
-                shadowColor = shadowColor
+                shadowColor = shadowColor,
+                sheetCoordsProvider = { sheetCoords },
+                geometryMap = geometryMap
             )
         }
     }
@@ -95,13 +225,15 @@ private fun SinglePageView(
     paperBackground: Color = ArtesanalColors.PaperWhite,
     ruledLineColor: Color = ArtesanalColors.RuledLine,
     marginLineColor: Color = ArtesanalColors.MarginLine,
-    shadowColor: Color = ArtesanalColors.PaperShadow
+    shadowColor: Color = ArtesanalColors.PaperShadow,
+    sheetCoordsProvider: () -> LayoutCoordinates?,
+    geometryMap: MutableMap<Int, ParagraphGeometry>
 ) {
     // Geometría editorial de autor
-    val marginX = 80.dp       // Posición de la línea de margen vertical
-    val contentTop = 70.dp    // Inicio del bloque de texto
-    val lineStep = 28.dp      // Altura del renglón
-    val baselineOffset = 22.dp // Posición exacta de la línea de base dentro del renglón
+    val marginX = 80.dp
+    val contentTop = 70.dp
+    val lineStep = 28.dp
+    val baselineOffset = 22.dp
 
     Box(
         modifier = Modifier
@@ -123,7 +255,6 @@ private fun SinglePageView(
                 val pageHeight = size.height
 
                 // 1. Renglones horizontales (nacen desde la línea de margen hacia la derecha)
-                // El margen izquierdo queda completamente limpio y liso como en los cuadernos de autor
                 var currentY = firstBaselinePx
                 while (currentY < pageHeight - 50.dp.toPx()) {
                     drawLine(
@@ -135,7 +266,7 @@ private fun SinglePageView(
                     currentY += lineStepPx
                 }
 
-                // 2. Línea de margen vertical (protagonista solitaria, sin cortes horizontales rígidos)
+                // 2. Línea de margen vertical
                 drawLine(
                     color = marginLineColor,
                     start = Offset(marginXPx, 0f),
@@ -153,23 +284,23 @@ private fun SinglePageView(
         ) {
             page.items.forEach { item ->
                 val pIndex = item.globalParagraphIndex
+                val sel = editorState.selection
+                val isEmptySelected = item.paragraph.length == 0 &&
+                    sel != null &&
+                    !sel.isCollapsed &&
+                    pIndex in sel.normalizedStart.paragraphIndex until sel.normalizedEnd.paragraphIndex
+
                 ParagraphView(
                     paragraph = item.paragraph,
                     pIndex = pIndex,
                     isCursorHere = editorState.cursor.paragraphIndex == pIndex,
                     cursorOffset = editorState.cursor.offset,
                     caretAlpha = caretAlpha,
-                    selectionRange = editorState.selection?.getParagraphRange(pIndex, item.paragraph.length),
+                    selectionRange = sel?.getParagraphRange(pIndex, item.paragraph.length),
+                    isEmptyLineSelected = isEmptySelected,
                     hasGlobalSelection = editorState.hasSelection,
-                    onMoveCursor = { offset ->
-                        editorState.moveCursor(pIndex, offset, expandSelection = false)
-                    },
-                    onDragSelect = { startOffset, currentOffset ->
-                        editorState.setSelectionRange(
-                            TextPosition(pIndex, startOffset),
-                            TextPosition(pIndex, currentOffset)
-                        )
-                    }
+                    sheetCoordsProvider = sheetCoordsProvider,
+                    geometryMap = geometryMap
                 )
             }
         }
@@ -200,9 +331,10 @@ private fun ParagraphView(
     cursorOffset: Int,
     caretAlpha: Float,
     selectionRange: Pair<Int, Int>?,
+    isEmptyLineSelected: Boolean,
     hasGlobalSelection: Boolean,
-    onMoveCursor: (Int) -> Unit,
-    onDragSelect: (Int, Int) -> Unit
+    sheetCoordsProvider: () -> LayoutCoordinates?,
+    geometryMap: MutableMap<Int, ParagraphGeometry>
 ) {
     val textAlign = when (paragraph.alignment) {
         TextAlignment.LEFT -> TextAlign.Left
@@ -212,10 +344,19 @@ private fun ParagraphView(
     }
 
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    var lastClickTime by remember { mutableStateOf(0L) }
-    var lastClickPos by remember { mutableStateOf(Offset.Zero) }
-
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    // Limpiar entrada de geometría si el párrafo desaparece del documento
+    DisposableEffect(pIndex) {
+        onDispose {
+            geometryMap.remove(pIndex)
+        }
+    }
+
+    // Mantener actualizada la longitud de texto en el mapa de geometría
+    LaunchedEffect(pIndex, paragraph.length) {
+        geometryMap.getOrPut(pIndex) { ParagraphGeometry(pIndex) }.textLength = paragraph.length
+    }
 
     if (isCursorHere) {
         LaunchedEffect(cursorOffset, isCursorHere, pIndex) {
@@ -234,38 +375,16 @@ private fun ParagraphView(
         modifier = Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(bringIntoViewRequester)
-            .pointerInput(paragraph) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val startOffset = textLayoutResult?.getOffsetForPosition(down.position) ?: paragraph.length
-                    val now = System.currentTimeMillis()
-                    val timeDiff = now - lastClickTime
-                    val dist = (down.position - lastClickPos).getDistance()
-
-                    if (timeDiff < 350 && dist < 35f && paragraph.length > 0) {
-                        // Doble clic: seleccionar palabra completa
-                        val (wStart, wEnd) = paragraph.getWordBoundariesAt(startOffset)
-                        onDragSelect(wStart, wEnd)
-                        lastClickTime = 0L
-                    } else {
-                        lastClickTime = now
-                        lastClickPos = down.position
-                        onMoveCursor(startOffset)
-
-                        var hasDragged = false
-                        do {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull() ?: break
-                            if (change.pressed) {
-                                val currentOffset = textLayoutResult?.getOffsetForPosition(change.position) ?: paragraph.length
-                                if (currentOffset != startOffset || hasDragged) {
-                                    hasDragged = true
-                                    onDragSelect(startOffset, currentOffset)
-                                    change.consume()
-                                }
-                            }
-                        } while (event.changes.any { it.pressed })
-                    }
+            .onGloballyPositioned { coords ->
+                val root = sheetCoordsProvider()
+                if (root != null && root.isAttached && coords.isAttached) {
+                    val topLeft = root.localPositionOf(coords, Offset.Zero)
+                    val entry = geometryMap.getOrPut(pIndex) { ParagraphGeometry(pIndex) }
+                    entry.leftX = topLeft.x
+                    entry.topY = topLeft.y
+                    entry.bottomY = topLeft.y + coords.size.height.toFloat()
+                    entry.textLength = paragraph.length
+                    entry.layoutResult = textLayoutResult
                 }
             }
     ) {
@@ -277,6 +396,14 @@ private fun ParagraphView(
                     .height(28.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
+                if (isEmptyLineSelected) {
+                    Box(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .height(22.dp)
+                            .background(ArtesanalColors.SelectionHighlight)
+                    )
+                }
                 if (isCursorHere && !hasGlobalSelection) {
                     Box(
                         modifier = Modifier
@@ -288,7 +415,6 @@ private fun ParagraphView(
                 }
             }
         } else {
-            // Construir texto con estilos individuales y fondo de selección
             val annotatedString = buildAnnotatedString {
                 var currentPos = 0
                 for (run in paragraph.runs) {
@@ -328,12 +454,12 @@ private fun ParagraphView(
                 lineHeight = 28.sp,
                 onTextLayout = { result ->
                     textLayoutResult = result
+                    geometryMap.getOrPut(pIndex) { ParagraphGeometry(pIndex) }.layoutResult = result
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawWithContent {
                         drawContent()
-                        // Dibujar cursor artesanal en la coordenada precisa calculada por Skia
                         if (isCursorHere && !hasGlobalSelection && textLayoutResult != null) {
                             val safeOffset = cursorOffset.coerceIn(0, paragraph.length)
                             val rect = textLayoutResult!!.getCursorRect(safeOffset)

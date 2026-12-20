@@ -1,32 +1,36 @@
 package com.artesanal.word.ui.editor
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
-import com.artesanal.word.core.layout.PageLayoutEngine
-import com.artesanal.word.ui.components.ArtesanalToolbar
+import com.artesanal.word.ui.components.FloatingOrbShader
 import com.artesanal.word.ui.components.PaperSheet
-import com.artesanal.word.ui.components.TypographyPanel
+import com.artesanal.word.ui.components.PicassoTypographyPanel
+import com.artesanal.word.ui.components.TicketTopBar
 import com.artesanal.word.ui.io.ClipboardManager
-import com.artesanal.word.ui.theme.ArtesanalColors
-import kotlinx.coroutines.delay
+import com.artesanal.word.ui.theme.ArtisticWorlds
 
 @Composable
 fun EditorScreen(
@@ -39,17 +43,19 @@ fun EditorScreen(
     val focusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
 
-    // Control de inmersión: ocultar barras al escribir y reaparecer tras 7 segundos de inactividad
-    var isUiVisible by remember { mutableStateOf(true) }
-    var lastTypingTimestamp by remember { mutableStateOf(0L) }
+    // Mundo artístico activo (conmutable mediante las 3 muestras de pigmento)
+    var currentWorld by remember { mutableStateOf(ArtisticWorlds.Mundo1_Ferroviario) }
 
-    LaunchedEffect(lastTypingTimestamp) {
-        if (lastTypingTimestamp > 0L) {
-            isUiVisible = false
-            delay(7_000L) // 7 segundos de retraso al dejar de escribir
-            isUiVisible = true
-        }
-    }
+    // Visibilidad de barras controlada exclusivamente por el usuario (Orbe: 1 clic oculta, doble clic o Esc muestra)
+    var areToolbarsVisible by remember { mutableStateOf(true) }
+
+    // Estado del Orbe: despierto o contraído en "gota dormida" (Click + Hold)
+    var isOrbDormant by remember { mutableStateOf(false) }
+
+    val animatedWorkspaceBg by animateColorAsState(
+        targetValue = currentWorld.workspaceBackground,
+        animationSpec = tween(400)
+    )
 
     // Solicitar foco al inicio para capturar el teclado de inmediato
     LaunchedEffect(Unit) {
@@ -59,7 +65,7 @@ fun EditorScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ArtesanalColors.WorkspaceBackground)
+            .background(animatedWorkspaceBg)
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
@@ -70,8 +76,7 @@ fun EditorScreen(
                         onNew = onNewDocument,
                         onOpen = onOpenDocument,
                         onSave = onSaveDocument,
-                        onTyping = { lastTypingTimestamp = System.currentTimeMillis() },
-                        onShowUi = { isUiVisible = true }
+                        onShowUi = { areToolbarsVisible = true }
                     )
                 } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
                     true
@@ -79,35 +84,69 @@ fun EditorScreen(
                     false
                 }
             }
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    focusRequester.requestFocus()
+                }
+            }
     ) {
-        // Área central de lectura y escritura (Scrollable con margen inferior holgado)
+        // 1. Área central de lectura y escritura (la hoja respira hasta el borde inferior)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(top = 80.dp, bottom = 140.dp),
+                .padding(top = 96.dp, bottom = 80.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        focusRequester.requestFocus()
+                    }
+                },
             contentAlignment = Alignment.TopCenter
         ) {
-            PaperSheet(editorState = editorState)
+            PaperSheet(
+                editorState = editorState,
+                paperBackground = currentWorld.paperBackground,
+                ruledLineColor = currentWorld.ruledLineColor,
+                marginLineColor = currentWorld.marginLineColor,
+                shadowColor = currentWorld.shadowColor,
+                onRequestFocus = { focusRequester.requestFocus() }
+            )
         }
 
-        // Panel Lateral Derecho: Inspector Tipográfico Editorial (se oculta al escribir)
+        // 2. Orbe 3D Flotante (Control diegético Zen: 1 clic oculta, doble clic muestra, sostener duerme)
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 45.dp)
+        ) {
+            FloatingOrbShader(
+                isDormant = isOrbDormant,
+                onHideToolbars = { areToolbarsVisible = false },
+                onShowToolbars = { areToolbarsVisible = true },
+                onDormantChange = { dormant -> isOrbDormant = dormant }
+            )
+        }
+
+        // 3. Panel Lateral Derecho: Matriz Tipográfica Cubista (Picasso)
         AnimatedVisibility(
-            visible = isUiVisible,
-            enter = fadeIn(animationSpec = tween(400)),
-            exit = fadeOut(animationSpec = tween(300)),
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 80.dp, end = 28.dp)
+                .padding(top = 95.dp, end = 26.dp)
         ) {
-            TypographyPanel(editorState = editorState)
+            PicassoTypographyPanel(
+                editorState = editorState,
+                world = currentWorld
+            )
         }
 
-        // Barra de herramientas artesanal superior limpia (se oculta al escribir)
+        // 4. Barra Superior: Billete / Ticket de Autor
         AnimatedVisibility(
-            visible = isUiVisible,
-            enter = fadeIn(animationSpec = tween(400)),
-            exit = fadeOut(animationSpec = tween(300)),
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 18.dp)
@@ -116,54 +155,86 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                ArtesanalToolbar(
-                    editorState = editorState,
-                    onNewDocument = onNewDocument,
-                    onOpenDocument = onOpenDocument,
-                    onSaveDocument = onSaveDocument
+                TicketTopBar(
+                    world = currentWorld,
+                    isDirty = editorState.isDirty,
+                    canUndo = editorState.canUndo,
+                    canRedo = editorState.canRedo,
+                    onNew = onNewDocument,
+                    onOpen = onOpenDocument,
+                    onSave = onSaveDocument,
+                    onUndo = { editorState.undo() },
+                    onRedo = { editorState.redo() }
                 )
             }
         }
 
-        // Barra de estado inferior artesanal
-        Box(
+        // 5. Muestras de Pigmento (Selector minimalista de Mundos Artísticos abajo a la derecha)
+        AnimatedVisibility(
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(ArtesanalColors.ToolbarBackground)
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 24.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val fileName = editorState.currentFile?.name ?: "Sin título.art"
-                val fileStatus = if (editorState.isDirty) "$fileName ●" else fileName
-                val selectionInfo = if (editorState.hasSelection) "  [TEXTO SELECCIONADO]" else ""
-
-                val pages = remember(editorState.document) {
-                    PageLayoutEngine.layout(editorState.document)
+                ArtisticWorlds.allWorlds.forEach { world ->
+                    val isSelected = world.id == currentWorld.id
+                    WorldPigmentSwatch(
+                        swatchColor = world.ticketBackground,
+                        ringColor = if (currentWorld.id == ArtisticWorlds.Mundo2_Sastreria.id) {
+                            Color(0xFFF5EFE6)
+                        } else {
+                            Color(0xFF1E1B18)
+                        },
+                        isSelected = isSelected,
+                        onClick = { currentWorld = world }
+                    )
                 }
-                val currentPage = remember(pages, editorState.cursor.paragraphIndex) {
-                    PageLayoutEngine.findPageForParagraph(pages, editorState.cursor.paragraphIndex)
-                }
-
-                Text(
-                    text = "$fileStatus  |  Página $currentPage de ${pages.size}  ·  Párrafo: ${editorState.cursor.paragraphIndex + 1}  ·  Col: ${editorState.cursor.offset}$selectionInfo  |  Palabras: ${editorState.document.totalWords}",
-                    fontSize = 12.sp,
-                    color = if (editorState.isDirty) ArtesanalColors.AccentBrown else ArtesanalColors.InkSecondary,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Text(
-                    text = "wordARTESANAL — [Ctrl+S: Guardar | Ctrl+C/V: Copiar/Pegar | Ctrl+Z/Y: Historial | Ctrl+B/I: Estilos]",
-                    fontSize = 12.sp,
-                    color = ArtesanalColors.AccentBrown,
-                    fontWeight = FontWeight.Medium
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun WorldPigmentSwatch(
+    swatchColor: Color,
+    ringColor: Color,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.5.dp, ringColor.copy(alpha = 0.85f), CircleShape)
+                } else {
+                    Modifier
+                }
+            )
+            .pointerInput(Unit) {
+                detectTapGestures { onClick() }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (isSelected) 18.dp else 20.dp)
+                .shadow(elevation = if (isSelected) 4.dp else 2.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(swatchColor)
+                .border(
+                    width = 1.dp,
+                    color = ringColor.copy(alpha = if (isSelected) 0.45f else 0.25f),
+                    shape = CircleShape
+                )
+        )
     }
 }
 
@@ -173,7 +244,6 @@ internal fun handleKeyEvent(
     onNew: () -> Unit,
     onOpen: () -> Unit,
     onSave: () -> Unit,
-    onTyping: () -> Unit,
     onShowUi: () -> Unit
 ): Boolean {
     val isCtrl = event.isCtrlPressed
@@ -212,14 +282,12 @@ internal fun handleKeyEvent(
             val text = state.cutSelection()
             if (text != null) {
                 ClipboardManager.setPlainText(text)
-                onTyping()
             }
             true
         }
         isCtrl && event.key == Key.V -> {
             val text = ClipboardManager.getPlainText()
             if (!text.isNullOrEmpty()) {
-                onTyping()
                 state.pasteText(text)
             }
             true
@@ -272,19 +340,16 @@ internal fun handleKeyEvent(
             true
         }
 
-        // Acciones estructurales de escritura (activan el modo inmersión)
+        // Acciones estructurales de escritura
         event.key == Key.Backspace -> {
-            onTyping()
             state.deleteBackwards()
             true
         }
         event.key == Key.Enter -> {
-            onTyping()
             state.insertNewLine()
             true
         }
         event.key == Key.Spacebar -> {
-            onTyping()
             state.typeText(" ")
             true
         }
@@ -293,7 +358,6 @@ internal fun handleKeyEvent(
         event.utf16CodePoint != 0 && !isCtrl -> {
             val char = event.utf16CodePoint.toChar()
             if (char.isDefined() && !char.isISOControl()) {
-                onTyping()
                 state.typeText(char.toString())
                 true
             } else {

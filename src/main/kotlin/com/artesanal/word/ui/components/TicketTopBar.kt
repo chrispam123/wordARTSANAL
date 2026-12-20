@@ -1,4 +1,4 @@
-package com.artesanal.word.mockup
+package com.artesanal.word.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,23 +14,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.artesanal.word.ui.theme.ArtisticWorld
+import com.artesanal.word.ui.theme.ArtisticWorlds
 
 /**
- * Barra superior con diseño de billete o pase de embarque editorial (Mockup).
- * Recibe el tema de mundo artístico activo para dinamismo cromático en tiempo real.
+ * Barra superior con diseño de billete o pase de embarque editorial.
+ * Recibe el mundo artístico activo para dinamismo cromático en tiempo real.
  */
 @Composable
-fun MockupTopBar(
+fun TicketTopBar(
     world: ArtisticWorld = ArtisticWorlds.Mundo1_Ferroviario,
     isDirty: Boolean = false,
-    canUndo: Boolean = true,
+    canUndo: Boolean = false,
     canRedo: Boolean = false,
     onNew: () -> Unit = {},
     onOpen: () -> Unit = {},
@@ -39,7 +40,6 @@ fun MockupTopBar(
     onRedo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // Esquinas rectas de 2dp (corte de guillotina) y muescas laterales troqueladas de 8dp
     val ticketShape = TicketShape(cornerRadius = 2.dp, notchRadius = 8.dp)
 
     Row(
@@ -48,12 +48,11 @@ fun MockupTopBar(
             .clip(ticketShape)
             .background(world.ticketBackground)
             .border(1.dp, world.ticketBorder, ticketShape)
-            // Espaciado generoso para que las muescas laterales no ahoguen el contenido
             .padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // 1. Ficha técnica / Número de serie de imprenta a la izquierda
+        // 1. Ficha técnica / Número de serie de imprenta
         Column(
             modifier = Modifier.padding(end = 4.dp),
             verticalArrangement = Arrangement.Center
@@ -83,7 +82,7 @@ fun MockupTopBar(
                 .background(world.ticketBorder)
         )
 
-        // 2. Acciones de Documento (Impresas directamente sobre el billete)
+        // 2. Acciones de Documento
         TicketButton(
             label = "+ NUEVO",
             world = world,
@@ -96,7 +95,6 @@ fun MockupTopBar(
             onClick = onOpen
         )
 
-        // Botón GUARDAR con Sello de Caucho Dinámico
         SaveTicketStamp(
             world = world,
             isDirty = isDirty,
@@ -120,10 +118,9 @@ fun MockupTopBar(
                 }
         )
 
-        // 4. Talón de control: Historial integrado en la cartulina
+        // 4. Talón de control: Historial
         HistoryRoundButton(
             label = "↶",
-            tooltip = "Deshacer",
             world = world,
             enabled = canUndo,
             onClick = onUndo
@@ -131,7 +128,6 @@ fun MockupTopBar(
 
         HistoryRoundButton(
             label = "↷",
-            tooltip = "Rehacer",
             world = world,
             enabled = canRedo,
             onClick = onRedo
@@ -139,9 +135,6 @@ fun MockupTopBar(
     }
 }
 
-/**
- * Botón integrado en la cartulina con filete tipográfico.
- */
 @Composable
 private fun TicketButton(
     label: String,
@@ -179,9 +172,6 @@ private fun TicketButton(
     }
 }
 
-/**
- * Sello de caucho de guardado inspirado en timbres postales y sellos de revisor.
- */
 @Composable
 private fun SaveTicketStamp(
     world: ArtisticWorld,
@@ -217,7 +207,6 @@ private fun SaveTicketStamp(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Círculo de sello de tinta
         Box(
             modifier = Modifier
                 .size(9.dp)
@@ -235,13 +224,9 @@ private fun SaveTicketStamp(
     }
 }
 
-/**
- * Botón circular de tránsito para historial (Deshacer / Rehacer).
- */
 @Composable
 private fun HistoryRoundButton(
     label: String,
-    tooltip: String,
     world: ArtisticWorld,
     enabled: Boolean,
     onClick: () -> Unit

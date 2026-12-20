@@ -1,4 +1,4 @@
-package com.artesanal.word.mockup
+package com.artesanal.word.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.core.model.ArtesanalFont
 import com.artesanal.word.core.model.TextAlignment
+import com.artesanal.word.ui.theme.ArtisticWorld
 import com.artesanal.word.ui.theme.FontRegistry
 
 /**
@@ -70,7 +70,7 @@ class CubistJacketShape(
 
 /**
  * Escultura tipográfica cubista inspirada en el "Retrato de Dora Maar con Chaqueta Marinera" (1937).
- * Reducido un 20% en escala total y con ajuste fino de tamaño de 1 en 1 pt.
+ * Proporción compacta (190dp) con ajuste fino de tamaño de 1 en 1 pt, subrayado y alineación cíclica.
  */
 @Composable
 fun PicassoTypographyPanel(
@@ -93,7 +93,7 @@ fun PicassoTypographyPanel(
 
     Column(
         modifier = modifier
-            .width(190.dp) // Reducido un 20% (de 238dp a 190dp)
+            .width(190.dp)
             .shadow(elevation = 12.dp, shape = jacketShape, spotColor = world.shadowColor)
             .clip(jacketShape)
             .background(breastplateBlack)
@@ -105,14 +105,13 @@ fun PicassoTypographyPanel(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp) // Reducido un 20% (de 84dp a 68dp)
+                .height(68.dp)
                 .background(Color(0xFF242228))
                 .drawBehind {
                     val w = size.width
                     val h = size.height
                     val cut = 29.dp.toPx()
 
-                    // 1. Ala triangular derecha
                     val rightLapelPath = Path().apply {
                         moveTo(w * 0.40f, 0f)
                         lineTo(w, 0f)
@@ -123,7 +122,6 @@ fun PicassoTypographyPanel(
                     drawPath(rightLapelPath, world.lapelBg.copy(alpha = 0.85f))
                     drawPath(rightLapelPath, world.panelBorder, style = Stroke(width = 2.2f))
 
-                    // 2. Ala triangular izquierda con corte diagonal
                     val leftLapelPath = Path().apply {
                         moveTo(cut, 0f)
                         lineTo(w * 0.65f, 0f)
@@ -135,7 +133,6 @@ fun PicassoTypographyPanel(
                     drawPath(leftLapelPath, world.lapelBg)
                     drawPath(leftLapelPath, world.panelBorder, style = Stroke(width = 2.5f))
 
-                    // 3. Pequeño broche emblemático en la solapa izquierda
                     val broochCenter = Offset(w * 0.28f, h * 0.45f)
                     drawCircle(
                         color = world.lapelText,
@@ -149,7 +146,6 @@ fun PicassoTypographyPanel(
                         strokeWidth = 1.5f
                     )
 
-                    // Línea horizontal que sella el cuello con la pechera
                     drawLine(
                         color = world.panelBorder,
                         start = Offset(0f, h),
@@ -170,7 +166,7 @@ fun PicassoTypographyPanel(
                 Text(
                     text = currentFont.displayName,
                     fontFamily = FontRegistry.getFontFamily(currentFont),
-                    fontSize = 12.5.sp, // Calibrado
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = world.lapelText
                 )
@@ -195,7 +191,7 @@ fun PicassoTypographyPanel(
             }
         }
 
-        // Desplegable de familias de fuentes cubistas
+        // Desplegable de familias de fuentes
         AnimatedVisibility(
             visible = isFontListExpanded,
             enter = expandVertically(),
@@ -235,16 +231,16 @@ fun PicassoTypographyPanel(
         }
 
         // =========================================================================
-        // 2. PECHERA MARINERA NEGRA (Proporciones reducidas un 20%)
+        // 2. PECHERA MARINERA NEGRA
         // =========================================================================
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp), // Espaciado compacto
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // HILERA 1: Botones de cuerpo [A-] y [A+] con aumento fino de 1 en 1 pt
+            // HILERA 1: Tamaño de cuerpo de 1 en 1 pt
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -254,14 +250,13 @@ fun PicassoTypographyPanel(
                     label = "A-",
                     world = world,
                     isActive = false,
-                    onClick = { editorState.decreaseFontSize(1f) } // Aumento de 1 en 1 pt
+                    onClick = { editorState.decreaseFontSize(1f) }
                 )
 
-                // Dial central de medición de sastre
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "${currentSize.toInt()}",
-                        fontSize = 19.sp, // Calibrado
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                         color = Color(0xFFF5EFE6)
@@ -280,11 +275,10 @@ fun PicassoTypographyPanel(
                     label = "A+",
                     world = world,
                     isActive = false,
-                    onClick = { editorState.increaseFontSize(1f) } // Aumento de 1 en 1 pt
+                    onClick = { editorState.increaseFontSize(1f) }
                 )
             }
 
-            // Filete divisor de la chaqueta
             Box(
                 modifier = Modifier
                     .width(34.dp)
@@ -292,7 +286,7 @@ fun PicassoTypographyPanel(
                     .background(world.buttonRingOuter.copy(alpha = 0.35f))
             )
 
-            // HILERA 2: Botones de énfasis militar [B] Negrita y [I] Cursiva
+            // HILERA 2: Negrita [B] y Cursiva [I]
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,7 +299,6 @@ fun PicassoTypographyPanel(
                     onClick = { editorState.toggleBold() }
                 )
 
-                // Motivo concéntrico decorativo central
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -322,7 +315,6 @@ fun PicassoTypographyPanel(
                 )
             }
 
-            // Filete divisor de la chaqueta
             Box(
                 modifier = Modifier
                     .width(34.dp)
@@ -360,9 +352,6 @@ fun PicassoTypographyPanel(
     }
 }
 
-/**
- * Botón naval concéntrico compacto (38dp).
- */
 @Composable
 private fun PicassoNavalButton(
     label: String,
@@ -381,7 +370,7 @@ private fun PicassoNavalButton(
 
     Box(
         modifier = Modifier
-            .size(38.dp) // Reducido un 20% (de 48dp a 38dp)
+            .size(38.dp)
             .clip(CircleShape)
             .background(bgColor)
             .drawBehind {
@@ -389,15 +378,12 @@ private fun PicassoNavalButton(
                 val outerRadius = (size.minDimension / 2f) - 1.5f
                 val innerRadius = outerRadius * 0.70f
 
-                // Anillo exterior con trazo calibrado a 1.8f
                 drawCircle(
                     color = ringOuterColor,
                     radius = outerRadius,
                     center = center,
                     style = Stroke(width = 1.8f)
                 )
-
-                // Anillo concéntrico interior a 1.2f
                 drawCircle(
                     color = ringInnerColor,
                     radius = innerRadius,
@@ -419,7 +405,7 @@ private fun PicassoNavalButton(
     ) {
         Text(
             text = label,
-            fontSize = 12.5.sp, // Calibrado
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
             fontStyle = fontStyle,
             textDecoration = textDecoration,
@@ -430,7 +416,6 @@ private fun PicassoNavalButton(
 
 /**
  * Botón naval de alineación cíclica dibujado en Skia (Izquierda -> Centro -> Derecha -> Izquierda).
- * Dibuja 4 filetes tipográficos nítidos que reflejan visualmente el estado real del párrafo.
  */
 @Composable
 private fun PicassoAlignmentButton(
@@ -469,7 +454,6 @@ private fun PicassoAlignmentButton(
                     style = Stroke(width = 1.2f)
                 )
 
-                // 4 líneas horizontales representando la alineación activa
                 val fullW = size.width * 0.38f
                 val leftEdge = center.x - fullW / 2f
                 val rightEdge = center.x + fullW / 2f
