@@ -9,6 +9,7 @@ class ApplyStyleRangeCommand(
     private val selection: TextSelection,
     private val toggleBold: Boolean = false,
     private val toggleItalic: Boolean = false,
+    private val toggleUnderline: Boolean = false,
     private val newFontSize: Float? = null,
     private val newFont: ArtesanalFont? = null
 ) : DocumentCommand {
@@ -28,6 +29,7 @@ class ApplyStyleRangeCommand(
         // Determinar si debemos activar o desactivar la propiedad (si todo está en negrita, se apaga; sino, se prende)
         val shouldBold = if (toggleBold) !isEntireSelectionBold(document, selection) else null
         val shouldItalic = if (toggleItalic) !isEntireSelectionItalic(document, selection) else null
+        val shouldUnderline = if (toggleUnderline) !isEntireSelectionUnderline(document, selection) else null
 
         val newParagraphs = document.paragraphs.mapIndexed { pIndex, paragraph ->
             val range = selection.getParagraphRange(pIndex, paragraph.length)
@@ -40,6 +42,7 @@ class ApplyStyleRangeCommand(
                     to = range.second,
                     bold = shouldBold,
                     italic = shouldItalic,
+                    underline = shouldUnderline,
                     fontSize = newFontSize,
                     font = newFont
                 )
@@ -86,12 +89,29 @@ class ApplyStyleRangeCommand(
         return true
     }
 
+    private fun isEntireSelectionUnderline(doc: Document, sel: TextSelection): Boolean {
+        for (pIndex in sel.normalizedStart.paragraphIndex..sel.normalizedEnd.paragraphIndex) {
+            val p = doc.paragraphs[pIndex]
+            val range = sel.getParagraphRange(pIndex, p.length) ?: continue
+            var offset = 0
+            for (run in p.runs) {
+                val runEnd = offset + run.length
+                if (offset < range.second && runEnd > range.first) {
+                    if (!run.style.isUnderline && run.text.isNotBlank()) return false
+                }
+                offset = runEnd
+            }
+        }
+        return true
+    }
+
     private fun applyStyleToRuns(
         runs: List<TextRun>,
         from: Int,
         to: Int,
         bold: Boolean?,
         italic: Boolean?,
+        underline: Boolean?,
         fontSize: Float?,
         font: ArtesanalFont?
     ): List<TextRun> {
@@ -107,7 +127,7 @@ class ApplyStyleRangeCommand(
                 }
                 from <= offset && to >= runEnd -> {
                     // Completamente dentro de la selección
-                    result.add(run.copy(style = transformStyle(run.style, bold, italic, fontSize, font)))
+                    result.add(run.copy(style = transformStyle(run.style, bold, italic, underline, fontSize, font)))
                 }
                 else -> {
                     // Parcialmente solapado: cortar en hasta 3 partes
@@ -122,7 +142,7 @@ class ApplyStyleRangeCommand(
                         result.add(run.copy(text = beforeText))
                     }
                     if (middleText.isNotEmpty()) {
-                        result.add(TextRun(middleText, transformStyle(run.style, bold, italic, fontSize, font)))
+                        result.add(TextRun(middleText, transformStyle(run.style, bold, italic, underline, fontSize, font)))
                     }
                     if (afterText.isNotEmpty()) {
                         result.add(run.copy(text = afterText))
@@ -139,12 +159,14 @@ class ApplyStyleRangeCommand(
         base: Style,
         bold: Boolean?,
         italic: Boolean?,
+        underline: Boolean?,
         fontSize: Float?,
         font: ArtesanalFont?
     ): Style {
         var s = base
         if (bold != null) s = s.copy(isBold = bold)
         if (italic != null) s = s.copy(isItalic = italic)
+        if (underline != null) s = s.copy(isUnderline = underline)
         if (fontSize != null) s = s.copy(fontSizeSp = fontSize)
         if (font != null) s = s.copy(font = font)
         return s

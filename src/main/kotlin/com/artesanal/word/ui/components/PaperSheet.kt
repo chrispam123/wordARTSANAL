@@ -30,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
@@ -296,6 +297,7 @@ private fun ParagraphView(
                         fontFamily = FontRegistry.getFontFamily(run.style.font),
                         fontWeight = if (run.style.isBold) FontWeight.Bold else FontWeight.Normal,
                         fontStyle = if (run.style.isItalic) FontStyle.Italic else FontStyle.Normal,
+                        textDecoration = if (run.style.isUnderline) TextDecoration.Underline else TextDecoration.None,
                         fontSize = run.style.fontSizeSp.sp,
                         color = ArtesanalColors.InkPrimary
                     )

@@ -242,6 +242,10 @@ internal fun handleKeyEvent(
             state.toggleItalic()
             true
         }
+        isCtrl && event.key == Key.U -> {
+            state.toggleUnderline()
+            true
+        }
 
         // Navegación con flechas (con o sin Shift para selección)
         event.key == Key.DirectionLeft -> {

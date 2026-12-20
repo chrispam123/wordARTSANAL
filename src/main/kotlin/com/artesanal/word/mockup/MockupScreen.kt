@@ -1,37 +1,36 @@
 package com.artesanal.word.mockup
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.ui.components.PaperSheet
 import com.artesanal.word.ui.editor.handleKeyEvent
-import kotlinx.coroutines.delay
 
 /**
- * Pantalla interactiva con conmutador en vivo de Mundos Artísticos, Orbe SkSL y captura de teclado real.
+ * Pantalla interactiva con conmutador de Mundos Artísticos en muestras de pigmento,
+ * Orbe 3D SkSL diegético y captura de teclado real.
  */
 @Composable
 fun MockupScreen(
@@ -43,8 +42,11 @@ fun MockupScreen(
     // Selector de Mundo Artístico activo
     var currentWorld by remember { mutableStateOf(ArtisticWorlds.Mundo1_Ferroviario) }
 
-    // Selector de Shader Atmosférico vivo en la mesa
-    var isOrbVisible by remember { mutableStateOf(true) }
+    // Visibilidad de todas las barras y controles (controlada por el Orbe: 1 clic oculta, doble clic muestra)
+    var areToolbarsVisible by remember { mutableStateOf(true) }
+
+    // Estado del Orbe: despierto o contraído en "gota dormida" (Click + Hold)
+    var isOrbDormant by remember { mutableStateOf(false) }
 
     // Estado del editor interactivo con texto inicial
     val sampleEditorState = remember {
@@ -56,8 +58,6 @@ fun MockupScreen(
         }
     }
 
-    var lastActionMessage by remember { mutableStateOf("Haz clic en la hoja para escribir libremente.") }
-
     val animatedWorkspaceBg by animateColorAsState(
         targetValue = currentWorld.workspaceBackground,
         animationSpec = tween(400)
@@ -66,13 +66,6 @@ fun MockupScreen(
     // Solicitar foco del teclado de inmediato
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
-    }
-
-    LaunchedEffect(lastActionMessage) {
-        if (lastActionMessage.startsWith("Acción:")) {
-            delay(4000L)
-            lastActionMessage = currentWorld.concept
-        }
     }
 
     Box(
@@ -90,7 +83,7 @@ fun MockupScreen(
                         onOpen = {},
                         onSave = { sampleEditorState.markSaved(sampleEditorState.currentFile ?: java.io.File("muestra.art")) },
                         onTyping = {},
-                        onShowUi = {}
+                        onShowUi = { areToolbarsVisible = true }
                     )
                 } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
                     true
@@ -105,26 +98,13 @@ fun MockupScreen(
             }
     ) {
         // =========================================================================
-        // 1. ORBE 3D FLOTANTE (Marmoleado líquido shader1.jpg levitando en la mesa)
-        // =========================================================================
-        if (isOrbVisible) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 45.dp)
-            ) {
-                FloatingOrbShader()
-            }
-        }
-
-        // =========================================================================
-        // 2. CUADERNO DE FONDO (Permite hacer clic para enfocar y escribir)
+        // 1. CUADERNO DE FONDO (Respira libremente hasta el borde inferior)
         // =========================================================================
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(top = 100.dp, bottom = 130.dp)
+                .padding(top = 100.dp, bottom = 80.dp)
                 .pointerInput(Unit) {
                     detectTapGestures {
                         focusRequester.requestFocus()
@@ -142,9 +122,28 @@ fun MockupScreen(
         }
 
         // =========================================================================
-        // 3. PANEL TIPOGRÁFICO CUBISTA (Picasso - Derecha)
+        // 2. ORBE 3D FLOTANTE (Control diegético Zen: 1 clic oculta, doble clic muestra, sostener duerme)
         // =========================================================================
         Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 45.dp)
+        ) {
+            FloatingOrbShader(
+                isDormant = isOrbDormant,
+                onHideToolbars = { areToolbarsVisible = false },
+                onShowToolbars = { areToolbarsVisible = true },
+                onDormantChange = { dormant -> isOrbDormant = dormant }
+            )
+        }
+
+        // =========================================================================
+        // 3. PANEL TIPOGRÁFICO CUBISTA (Picasso - Derecha)
+        // =========================================================================
+        AnimatedVisibility(
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 95.dp, end = 26.dp)
@@ -158,177 +157,105 @@ fun MockupScreen(
         // =========================================================================
         // 4. BARRA SUPERIOR: TICKET DE AUTOR CONECTADO AL ESTADO REAL
         // =========================================================================
-        Box(
+        AnimatedVisibility(
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp),
-            contentAlignment = Alignment.Center
+                .padding(top = 18.dp)
         ) {
-            MockupTopBar(
-                world = currentWorld,
-                isDirty = sampleEditorState.isDirty,
-                canUndo = sampleEditorState.canUndo,
-                canRedo = sampleEditorState.canRedo,
-                onNew = {
-                    sampleEditorState.newDocument()
-                    lastActionMessage = "Acción: [+ NUEVO] documento iniciado"
-                },
-                onOpen = {
-                    lastActionMessage = "Acción: [↗ ABRIR] pulsado"
-                },
-                onSave = {
-                    sampleEditorState.markSaved(sampleEditorState.currentFile ?: java.io.File("muestra.art"))
-                    lastActionMessage = "Acción: [GUARDADO] cambios sellados en el archivo"
-                },
-                onUndo = {
-                    sampleEditorState.undo()
-                    lastActionMessage = "Acción: [↶ DESHACER] ejecutado"
-                },
-                onRedo = {
-                    sampleEditorState.redo()
-                    lastActionMessage = "Acción: [↷ REHACER] ejecutado"
-                }
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                MockupTopBar(
+                    world = currentWorld,
+                    isDirty = sampleEditorState.isDirty,
+                    canUndo = sampleEditorState.canUndo,
+                    canRedo = sampleEditorState.canRedo,
+                    onNew = { sampleEditorState.newDocument() },
+                    onOpen = {},
+                    onSave = {
+                        sampleEditorState.markSaved(sampleEditorState.currentFile ?: java.io.File("muestra.art"))
+                    },
+                    onUndo = { sampleEditorState.undo() },
+                    onRedo = { sampleEditorState.redo() }
+                )
+            }
         }
 
         // =========================================================================
-        // 5. PANEL DE CONTROL INFERIOR: Conmutador de Mundos + Selector de Shaders
+        // 5. MUESTRAS DE PIGMENTO (Selector minimalista de Skins abajo a la derecha)
         // =========================================================================
-        Box(
+        AnimatedVisibility(
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(currentWorld.ticketBackground.copy(alpha = 0.95f))
-                .border(width = 1.dp, color = currentWorld.ticketBorder)
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .align(Alignment.BottomEnd)
+                .padding(end = 28.dp, bottom = 24.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // FILA 1: Mundos Artísticos
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "CONMUTADOR DE MUNDOS ARTÍSTICOS:",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.sp,
-                        color = currentWorld.inkPrimary
+                ArtisticWorlds.allWorlds.forEach { world ->
+                    val isSelected = world.id == currentWorld.id
+                    WorldPigmentSwatch(
+                        swatchColor = world.ticketBackground,
+                        ringColor = if (currentWorld.id == ArtisticWorlds.Mundo2_Sastreria.id) {
+                            Color(0xFFF5EFE6)
+                        } else {
+                            Color(0xFF1E1B18)
+                        },
+                        isSelected = isSelected,
+                        onClick = { currentWorld = world }
                     )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ArtisticWorlds.allWorlds.forEach { world ->
-                            val isSelected = world.id == currentWorld.id
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(if (isSelected) world.inkPrimary else Color.Transparent)
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) world.inkPrimary else currentWorld.buttonBorder,
-                                        shape = RoundedCornerShape(3.dp)
-                                    )
-                                    .clickable {
-                                        currentWorld = world
-                                        lastActionMessage = world.concept
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = world.name,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) world.ticketBackground else currentWorld.inkPrimary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // FILA 2: Selector del Orbe Flotante
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "ORBE DE ALQUIMIA:",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 0.8.sp,
-                            color = currentWorld.inkMuted
-                        )
-
-                        ShaderPill(
-                            label = "Orbe 3D Marmoleado (shader1)",
-                            isActive = isOrbVisible,
-                            world = currentWorld,
-                            onClick = { isOrbVisible = true }
-                        )
-
-                        ShaderPill(
-                            label = "Ocultar Orbe",
-                            isActive = !isOrbVisible,
-                            world = currentWorld,
-                            onClick = { isOrbVisible = false }
-                        )
-                    }
-
-                    // Estado del documento
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (sampleEditorState.isDirty) "ESTADO: CON CAMBIOS PENDIENTES ●" else "ESTADO: DOCUMENTO GUARDADO ✔",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (sampleEditorState.isDirty) currentWorld.stampDirtyText else currentWorld.stampSavedText
-                        )
-                    }
                 }
             }
         }
     }
 }
 
+/**
+ * Muestra circular de pigmento/tela para alternar entre los 3 Mundos Artísticos.
+ * Usa pointerInput para nunca robar el foco del teclado.
+ */
 @Composable
-private fun ShaderPill(
-    label: String,
-    isActive: Boolean,
-    world: ArtisticWorld,
+private fun WorldPigmentSwatch(
+    swatchColor: Color,
+    ringColor: Color,
+    isSelected: Boolean,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(if (isActive) world.buttonActiveBg else Color.Transparent)
-            .border(
-                width = if (isActive) 1.5.dp else 1.dp,
-                color = if (isActive) world.buttonActiveRing else world.buttonRingOuter.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(3.dp)
+            .size(26.dp)
+            .clip(CircleShape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.5.dp, ringColor.copy(alpha = 0.85f), CircleShape)
+                } else {
+                    Modifier
+                }
             )
-            .clickable { onClick() }
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .pointerInput(Unit) {
+                detectTapGestures { onClick() }
+            },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-            color = if (isActive) world.buttonActiveText else world.inkPrimary
+        Box(
+            modifier = Modifier
+                .size(if (isSelected) 18.dp else 20.dp)
+                .shadow(elevation = if (isSelected) 4.dp else 2.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(swatchColor)
+                .border(
+                    width = 1.dp,
+                    color = ringColor.copy(alpha = if (isSelected) 0.45f else 0.25f),
+                    shape = CircleShape
+                )
         )
     }
 }

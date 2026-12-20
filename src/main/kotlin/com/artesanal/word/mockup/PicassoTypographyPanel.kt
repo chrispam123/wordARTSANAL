@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.core.model.ArtesanalFont
+import com.artesanal.word.core.model.TextAlignment
 import com.artesanal.word.ui.theme.FontRegistry
 
 /**
@@ -81,6 +83,8 @@ fun PicassoTypographyPanel(
     val currentSize = activeStyle.fontSizeSp
     val isBold = activeStyle.isBold
     val isItalic = activeStyle.isItalic
+    val isUnderline = activeStyle.isUnderline
+    val currentAlignment = editorState.currentParagraphAlignment
 
     var isFontListExpanded by remember { mutableStateOf(false) }
 
@@ -326,17 +330,18 @@ fun PicassoTypographyPanel(
                     .background(world.buttonRingOuter.copy(alpha = 0.35f))
             )
 
-            // HILERA 3: Botones de escala tipográfica rápida [16] y [24]
+            // HILERA 3: Subrayado [U] y Alineación cíclica (Izq -> Centro -> Der -> Izq)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PicassoNavalButton(
-                    label = "16",
+                    label = "U",
                     world = world,
-                    isActive = currentSize == 16f,
-                    onClick = { editorState.setFontSize(16f) }
+                    isActive = isUnderline,
+                    textDecoration = TextDecoration.Underline,
+                    onClick = { editorState.toggleUnderline() }
                 )
 
                 Text(
@@ -345,11 +350,10 @@ fun PicassoTypographyPanel(
                     color = world.buttonRingOuter.copy(alpha = 0.45f)
                 )
 
-                PicassoNavalButton(
-                    label = "24",
+                PicassoAlignmentButton(
+                    alignment = currentAlignment,
                     world = world,
-                    isActive = currentSize == 24f,
-                    onClick = { editorState.setFontSize(24f) }
+                    onClick = { editorState.cycleParagraphAlignment() }
                 )
             }
         }
@@ -365,6 +369,7 @@ private fun PicassoNavalButton(
     world: ArtisticWorld,
     isActive: Boolean,
     fontStyle: FontStyle = FontStyle.Normal,
+    textDecoration: TextDecoration = TextDecoration.None,
     onClick: () -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
@@ -417,7 +422,91 @@ private fun PicassoNavalButton(
             fontSize = 12.5.sp, // Calibrado
             fontWeight = FontWeight.Bold,
             fontStyle = fontStyle,
+            textDecoration = textDecoration,
             color = textColor
         )
     }
+}
+
+/**
+ * Botón naval de alineación cíclica dibujado en Skia (Izquierda -> Centro -> Derecha -> Izquierda).
+ * Dibuja 4 filetes tipográficos nítidos que reflejan visualmente el estado real del párrafo.
+ */
+@Composable
+private fun PicassoAlignmentButton(
+    alignment: TextAlignment,
+    world: ArtisticWorld,
+    onClick: () -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val isActive = alignment != TextAlignment.LEFT
+
+    val ringOuterColor = if (isActive) world.buttonActiveRing else world.buttonRingOuter
+    val ringInnerColor = if (isActive) world.buttonActiveRing.copy(alpha = 0.85f) else world.buttonRingInner
+    val bgColor = if (isActive) world.buttonActiveBg else if (isPressed) Color(0xFF28252C) else Color(0xFF1C1A1E)
+    val inkColor = if (isActive) world.buttonActiveText else Color(0xFFF5EFE6)
+
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .drawBehind {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val outerRadius = (size.minDimension / 2f) - 1.5f
+                val innerRadius = outerRadius * 0.70f
+
+                drawCircle(
+                    color = ringOuterColor,
+                    radius = outerRadius,
+                    center = center,
+                    style = Stroke(width = 1.8f)
+                )
+                drawCircle(
+                    color = ringInnerColor,
+                    radius = innerRadius,
+                    center = center,
+                    style = Stroke(width = 1.2f)
+                )
+
+                // 4 líneas horizontales representando la alineación activa
+                val fullW = size.width * 0.38f
+                val leftEdge = center.x - fullW / 2f
+                val rightEdge = center.x + fullW / 2f
+                val lineFractions = when (alignment) {
+                    TextAlignment.LEFT -> listOf(1.0f, 0.70f, 0.90f, 0.55f)
+                    TextAlignment.CENTER -> listOf(1.0f, 0.65f, 0.90f, 0.55f)
+                    TextAlignment.RIGHT -> listOf(1.0f, 0.70f, 0.90f, 0.55f)
+                    TextAlignment.JUSTIFY -> listOf(1.0f, 1.0f, 1.0f, 1.0f)
+                }
+                val startY = center.y - 5.4f
+                val stepY = 3.6f
+
+                lineFractions.forEachIndexed { idx, frac ->
+                    val y = startY + idx * stepY
+                    val lineW = fullW * frac
+                    val xStart = when (alignment) {
+                        TextAlignment.LEFT, TextAlignment.JUSTIFY -> leftEdge
+                        TextAlignment.CENTER -> center.x - lineW / 2f
+                        TextAlignment.RIGHT -> rightEdge - lineW
+                    }
+                    drawLine(
+                        color = inkColor,
+                        start = Offset(xStart, y),
+                        end = Offset(xStart + lineW, y),
+                        strokeWidth = 1.6f
+                    )
+                }
+            }
+            .pointerInput(alignment) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = { onClick() }
+                )
+            }
+    )
 }

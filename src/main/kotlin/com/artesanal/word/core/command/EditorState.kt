@@ -209,6 +209,30 @@ class EditorState(
         }
     }
 
+    fun toggleUnderline() {
+        if (hasSelection) {
+            executeCommand(ApplyStyleRangeCommand(selection!!, toggleUnderline = true))
+        } else {
+            activeStyle = activeStyle.toggleUnderline()
+        }
+    }
+
+    val currentParagraphAlignment: TextAlignment
+        get() = document.paragraphs.getOrNull(cursor.paragraphIndex)?.alignment ?: TextAlignment.LEFT
+
+    fun setParagraphAlignment(alignment: TextAlignment) {
+        executeCommand(SetParagraphAlignmentCommand(alignment, selection))
+    }
+
+    fun cycleParagraphAlignment() {
+        val next = when (currentParagraphAlignment) {
+            TextAlignment.LEFT -> TextAlignment.CENTER
+            TextAlignment.CENTER -> TextAlignment.RIGHT
+            TextAlignment.RIGHT, TextAlignment.JUSTIFY -> TextAlignment.LEFT
+        }
+        setParagraphAlignment(next)
+    }
+
     fun increaseFontSize(delta: Float = 1f) {
         val newSize = (activeStyle.fontSizeSp + delta).coerceIn(8f, 96f)
         activeStyle = activeStyle.withFontSize(newSize)
