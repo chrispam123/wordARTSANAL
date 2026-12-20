@@ -1,7 +1,17 @@
 .gradle/
 build/
 .jdk/
+.kotlin/
 gradle-8.11.1/
 .idea/
 *.iml
 /fonts/
+
+# Paquetes, certificados y archivos temporales locales
+*.msix
+*.msi
+*.cer
+*.pfx
+*.log
+.DS_Store
+Thumbs.db
