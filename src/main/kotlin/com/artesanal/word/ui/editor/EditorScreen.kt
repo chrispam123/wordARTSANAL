@@ -25,10 +25,14 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.artesanal.word.core.command.EditorState
+import com.artesanal.word.io.DocumentPrinter
+import com.artesanal.word.ui.components.ArtesanalPrintDialog
 import com.artesanal.word.ui.components.FloatingOrbShader
 import com.artesanal.word.ui.components.PaperSheet
 import com.artesanal.word.ui.components.PicassoTypographyPanel
 import com.artesanal.word.ui.components.TicketTopBar
+import com.artesanal.word.ui.components.WindowControlButtons
+import com.artesanal.word.ui.components.WindowTitleBadge
 import com.artesanal.word.ui.io.ClipboardManager
 import com.artesanal.word.ui.theme.ArtisticWorlds
 
@@ -38,6 +42,13 @@ fun EditorScreen(
     onNewDocument: () -> Unit = {},
     onOpenDocument: () -> Unit = {},
     onSaveDocument: () -> Unit = {},
+    onPrintDocument: () -> Unit = {},
+    onExportPdf: () -> Unit = {},
+    isWindowMaximized: Boolean = false,
+    onMinimizeWindow: () -> Unit = {},
+    onToggleMaximizeWindow: () -> Unit = {},
+    onCloseWindow: () -> Unit = {},
+    windowDragStrip: @Composable (Modifier) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -52,6 +63,9 @@ fun EditorScreen(
     // Estado del Orbe: despierto o contraído en "gota dormida" (Click + Hold)
     var isOrbDormant by remember { mutableStateOf(false) }
 
+    // Visibilidad del diálogo propio "Orden de Imprenta"
+    var isPrintDialogOpen by remember { mutableStateOf(false) }
+
     val animatedWorkspaceBg by animateColorAsState(
         targetValue = currentWorld.workspaceBackground,
         animationSpec = tween(400)
@@ -62,10 +76,23 @@ fun EditorScreen(
         focusRequester.requestFocus()
     }
 
+    val windowBorderColor = if (currentWorld.id == ArtisticWorlds.Mundo2_Sastreria.id) {
+        Color(0xFF342E32)
+    } else {
+        Color(0xFFC5BCAE)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(animatedWorkspaceBg)
+            .then(
+                if (!isWindowMaximized) {
+                    Modifier.border(1.dp, windowBorderColor)
+                } else {
+                    Modifier
+                }
+            )
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
@@ -76,7 +103,13 @@ fun EditorScreen(
                         onNew = onNewDocument,
                         onOpen = onOpenDocument,
                         onSave = onSaveDocument,
-                        onShowUi = { areToolbarsVisible = true }
+                        onShowUi = {
+                            if (isPrintDialogOpen) {
+                                isPrintDialogOpen = false
+                            } else {
+                                areToolbarsVisible = true
+                            }
+                        }
                     )
                 } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
                     true
@@ -142,14 +175,38 @@ fun EditorScreen(
             )
         }
 
-        // 4. Barra Superior: Billete / Ticket de Autor
+        // 4. Franja superior arrastrable fundida con la mesa (permite mover la ventana y doble clic para maximizar)
+        windowDragStrip(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .align(Alignment.TopCenter)
+        )
+
+        // 4a. Emblema y nombre del archivo en la esquina superior izquierda
+        AnimatedVisibility(
+            visible = areToolbarsVisible,
+            enter = fadeIn(animationSpec = tween(350)),
+            exit = fadeOut(animationSpec = tween(260)),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 15.dp, start = 18.dp)
+        ) {
+            WindowTitleBadge(
+                fileName = editorState.currentFile?.name ?: "Sin título.art",
+                isDirty = editorState.isDirty,
+                world = currentWorld
+            )
+        }
+
+        // 4b. Barra Superior: Billete / Ticket de Autor
         AnimatedVisibility(
             visible = areToolbarsVisible,
             enter = fadeIn(animationSpec = tween(350)),
             exit = fadeOut(animationSpec = tween(260)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp)
+                .padding(top = 14.dp)
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -164,10 +221,25 @@ fun EditorScreen(
                     onOpen = onOpenDocument,
                     onSave = onSaveDocument,
                     onUndo = { editorState.undo() },
-                    onRedo = { editorState.redo() }
+                    onRedo = { editorState.redo() },
+                    onPrint = { isPrintDialogOpen = true },
+                    onExportPdf = onExportPdf
                 )
             }
         }
+
+        // 4c. Controles minimalistas de ventana (— □ ×) siempre accesibles
+        WindowControlButtons(
+            world = currentWorld,
+            isMaximized = isWindowMaximized,
+            isZenMode = !areToolbarsVisible,
+            onMinimize = onMinimizeWindow,
+            onToggleMaximize = onToggleMaximizeWindow,
+            onClose = onCloseWindow,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 14.dp)
+        )
 
         // 5. Muestras de Pigmento (Selector minimalista de Mundos Artísticos abajo a la derecha)
         AnimatedVisibility(
@@ -196,6 +268,30 @@ fun EditorScreen(
                     )
                 }
             }
+        }
+
+        // 6. Modal propio "Orden de Imprenta" (sustituye el diálogo de Windows 98)
+        if (isPrintDialogOpen) {
+            ArtesanalPrintDialog(
+                document = editorState.document,
+                world = currentWorld,
+                onDismiss = {
+                    isPrintDialogOpen = false
+                    focusRequester.requestFocus()
+                },
+                onConfirmPrint = { printer, copies, fromPage, toPage, showPageNumbers ->
+                    isPrintDialogOpen = false
+                    focusRequester.requestFocus()
+                    DocumentPrinter.printDirect(
+                        document = editorState.document,
+                        printService = printer,
+                        copies = copies,
+                        fromPage = fromPage,
+                        toPage = toPage,
+                        showPageNumbers = showPageNumbers
+                    )
+                }
+            )
         }
     }
 }

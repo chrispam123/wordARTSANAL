@@ -1,5 +1,6 @@
 package com.artesanal.word.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,8 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +46,8 @@ fun TicketTopBar(
     onSave: () -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onPrint: () -> Unit = {},
+    onExportPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ticketShape = TicketShape(cornerRadius = 2.dp, notchRadius = 8.dp)
@@ -102,21 +112,7 @@ fun TicketTopBar(
         )
 
         // 3. Línea de perforación de desglose (troquel técnico vertical)
-        Box(
-            modifier = Modifier
-                .width(14.dp)
-                .height(26.dp)
-                .drawBehind {
-                    val x = size.width / 2f
-                    drawLine(
-                        color = world.perforationColor,
-                        start = Offset(x, 0f),
-                        end = Offset(x, size.height),
-                        strokeWidth = 1.5f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f, 3.5f), 0f)
-                    )
-                }
-        )
+        PerforationDivider(color = world.perforationColor)
 
         // 4. Talón de control: Historial
         HistoryRoundButton(
@@ -132,7 +128,40 @@ fun TicketTopBar(
             enabled = canRedo,
             onClick = onRedo
         )
+
+        // 5. Línea de perforación de desglose para salida editorial
+        PerforationDivider(color = world.perforationColor)
+
+        // 6. Salida editorial: Imprimir y Exportar PDF (solo iconos)
+        PrinterRoundButton(
+            world = world,
+            onClick = onPrint
+        )
+
+        PdfExportRoundButton(
+            world = world,
+            onClick = onExportPdf
+        )
     }
+}
+
+@Composable
+private fun PerforationDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(14.dp)
+            .height(26.dp)
+            .drawBehind {
+                val x = size.width / 2f
+                drawLine(
+                    color = color,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 1.5f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f, 3.5f), 0f)
+                )
+            }
+    )
 }
 
 @Composable
@@ -142,6 +171,7 @@ private fun TicketButton(
     onClick: () -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
 
     Box(
         modifier = Modifier
@@ -156,7 +186,7 @@ private fun TicketButton(
                         tryAwaitRelease()
                         isPressed = false
                     },
-                    onTap = { onClick() }
+                    onTap = { currentOnClick() }
                 )
             }
             .padding(horizontal = 11.dp),
@@ -182,6 +212,7 @@ private fun SaveTicketStamp(
     val stampBg = if (isDirty) world.stampDirtyBg else world.stampSavedBg
     val stampBorder = if (isDirty) world.stampDirtyBorder else world.stampSavedBorder
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
 
     Row(
         modifier = Modifier
@@ -200,7 +231,7 @@ private fun SaveTicketStamp(
                         tryAwaitRelease()
                         isPressed = false
                     },
-                    onTap = { onClick() }
+                    onTap = { currentOnClick() }
                 )
             }
             .padding(horizontal = 10.dp),
@@ -234,6 +265,7 @@ private fun HistoryRoundButton(
     val contentColor = if (enabled) world.inkPrimary else world.inkMuted.copy(alpha = 0.4f)
     val borderColor = if (enabled) world.buttonBorder else world.buttonBorder.copy(alpha = 0.35f)
     var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
 
     Box(
         modifier = Modifier
@@ -249,7 +281,7 @@ private fun HistoryRoundButton(
                             tryAwaitRelease()
                             isPressed = false
                         },
-                        onTap = { onClick() }
+                        onTap = { currentOnClick() }
                     )
                 }
             },
@@ -261,5 +293,210 @@ private fun HistoryRoundButton(
             fontWeight = FontWeight.Bold,
             color = contentColor
         )
+    }
+}
+
+/**
+ * Botón circular de Imprimir con silueta vectorial clásica de impresora (solo icono).
+ */
+@Composable
+private fun PrinterRoundButton(
+    world: ArtisticWorld,
+    onClick: () -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val ink = world.inkPrimary
+
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .border(1.dp, world.buttonBorder, CircleShape)
+            .background(if (isPressed) world.pressedTint else world.buttonBackground)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = { currentOnClick() }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(16.dp)) {
+            val w = size.width
+            val h = size.height
+            val stroke = Stroke(width = 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+            // 1. Bandeja superior de papel
+            val topTray = Path().apply {
+                moveTo(w * 0.30f, h * 0.25f)
+                lineTo(w * 0.34f, h * 0.10f)
+                lineTo(w * 0.66f, h * 0.10f)
+                lineTo(w * 0.70f, h * 0.25f)
+            }
+            drawPath(topTray, ink, style = stroke)
+
+            // 2. Capó curvo superior de la impresora
+            val hood = Path().apply {
+                moveTo(w * 0.12f, h * 0.44f)
+                quadraticTo(w * 0.14f, h * 0.27f, w * 0.26f, h * 0.25f)
+                lineTo(w * 0.74f, h * 0.25f)
+                quadraticTo(w * 0.86f, h * 0.27f, w * 0.88f, h * 0.44f)
+            }
+            drawPath(hood, ink, style = stroke)
+
+            // Línea de detalle horizontal en el capó
+            drawLine(
+                color = ink,
+                start = Offset(w * 0.30f, h * 0.34f),
+                end = Offset(w * 0.70f, h * 0.34f),
+                strokeWidth = 1.1f,
+                cap = StrokeCap.Round
+            )
+
+            // 3. Cuerpo principal de la impresora
+            val body = Path().apply {
+                moveTo(w * 0.12f, h * 0.44f)
+                lineTo(w * 0.88f, h * 0.44f)
+                lineTo(w * 0.88f, h * 0.65f)
+                quadraticTo(w * 0.88f, h * 0.72f, w * 0.80f, h * 0.72f)
+                lineTo(w * 0.71f, h * 0.72f)
+                moveTo(w * 0.29f, h * 0.72f)
+                lineTo(w * 0.20f, h * 0.72f)
+                quadraticTo(w * 0.12f, h * 0.72f, w * 0.12f, h * 0.65f)
+                lineTo(w * 0.12f, h * 0.44f)
+            }
+            drawPath(body, ink, style = stroke)
+
+            // 4. Ranura de salida + hoja saliendo en perspectiva trapezoidal
+            drawRoundRect(
+                color = ink,
+                topLeft = Offset(w * 0.29f, h * 0.56f),
+                size = Size(w * 0.42f, h * 0.08f),
+                cornerRadius = CornerRadius(2f, 2f),
+                style = Stroke(width = 1.2f)
+            )
+            val sheetOut = Path().apply {
+                moveTo(w * 0.33f, h * 0.64f)
+                lineTo(w * 0.26f, h * 0.90f)
+                lineTo(w * 0.74f, h * 0.90f)
+                lineTo(w * 0.67f, h * 0.64f)
+            }
+            drawPath(sheetOut, ink, style = stroke)
+
+            // Pequeño reflejo lateral en la hoja impresa
+            drawLine(
+                color = ink,
+                start = Offset(w * 0.37f, h * 0.70f),
+                end = Offset(w * 0.34f, h * 0.82f),
+                strokeWidth = 1.0f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+/**
+ * Botón circular de Exportar PDF con icono de hoja doblada, etiqueta PDF y flecha hacia abajo (solo icono).
+ */
+@Composable
+private fun PdfExportRoundButton(
+    world: ArtisticWorld,
+    onClick: () -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val ink = world.inkPrimary
+    val bgText = world.ticketBackground
+
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .border(1.dp, world.buttonBorder, CircleShape)
+            .background(if (isPressed) world.pressedTint else world.buttonBackground)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = { currentOnClick() }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier.size(17.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val stroke = Stroke(width = 1.25f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+                // 1. Contorno de hoja con esquina superior derecha doblada (dog-ear)
+                val docOutline = Path().apply {
+                    moveTo(w * 0.24f, h * 0.26f)
+                    lineTo(w * 0.24f, h * 0.12f)
+                    quadraticTo(w * 0.24f, h * 0.06f, w * 0.31f, h * 0.06f)
+                    lineTo(w * 0.62f, h * 0.06f)
+                    lineTo(w * 0.84f, h * 0.26f)
+                    lineTo(w * 0.84f, h * 0.72f)
+                    quadraticTo(w * 0.84f, h * 0.79f, w * 0.76f, h * 0.79f)
+                    lineTo(w * 0.64f, h * 0.79f)
+                    moveTo(w * 0.36f, h * 0.79f)
+                    lineTo(w * 0.31f, h * 0.79f)
+                    quadraticTo(w * 0.24f, h * 0.79f, w * 0.24f, h * 0.72f)
+                    lineTo(w * 0.24f, h * 0.56f)
+                }
+                drawPath(docOutline, ink, style = stroke)
+
+                // Pliegue curvo de la esquina superior derecha
+                val fold = Path().apply {
+                    moveTo(w * 0.62f, h * 0.06f)
+                    quadraticTo(w * 0.64f, h * 0.26f, w * 0.84f, h * 0.26f)
+                }
+                drawPath(fold, ink, style = stroke)
+
+                // 2. Cartela sólida "PDF" sobresaliendo por el borde izquierdo
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(w * 0.04f, h * 0.29f),
+                    size = Size(w * 0.54f, h * 0.25f),
+                    cornerRadius = CornerRadius(1.5f, 1.5f)
+                )
+
+                // 3. Flecha sólida de descarga hacia abajo en la base
+                val arrow = Path().apply {
+                    moveTo(w * 0.44f, h * 0.62f)
+                    lineTo(w * 0.56f, h * 0.62f)
+                    lineTo(w * 0.56f, h * 0.78f)
+                    lineTo(w * 0.69f, h * 0.78f)
+                    lineTo(w * 0.50f, h * 0.96f)
+                    lineTo(w * 0.31f, h * 0.78f)
+                    lineTo(w * 0.44f, h * 0.78f)
+                    close()
+                }
+                drawPath(arrow, ink)
+            }
+
+            // Micro-etiqueta "PDF" nítida dentro de la cartela izquierda
+            Text(
+                text = "PDF",
+                fontSize = 4.6.sp,
+                lineHeight = 5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = bgText,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 1.dp, top = 4.5.dp)
+            )
+        }
     }
 }
