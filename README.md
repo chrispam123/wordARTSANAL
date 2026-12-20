@@ -1,6 +1,6 @@
 # wordARTESANAL
 
-Procesador de textos artesanal para Windows construido con **Kotlin**, **Compose Desktop** y **Skia / OpenGL**. Diseñado como una mesa de trabajo física con hojas pautadas, tipografía de autor, modo Zen con orbe 3D en shader y salida editorial A4 lista para imprimir o exportar a PDF.
+Procesador de textos artesanal para Windows construido con **Kotlin**, **Compose Desktop** y **Skia / OpenGL**. Diseñado como una mesa de trabajo física con hojas pautadas, tipografía de autor, modo Zen con orbe 3D en shader y salida editorial A4 lista para imprimir o exportar a PDF.La decisiones y la intencióm e inspiración son como siempre decisiones y muchas iteraciones mias el flujo de trabajo y el codigo son mis herramienta de IA.
 
 ---
 
@@ -10,11 +10,9 @@ Procesador de textos artesanal para Windows construido con **Kotlin**, **Compose
   1. **Taller Ferroviario:** cartulina manila tostada, ocre ámbar, sello lacre carmín y mesa de lino crudo.
   2. **Sastrería Satén Coral:** mesa terciopelo carbón noche, billete satén coral vivo y tinta noche.
   3. **Tránsito Europeo:** billete azul cobalto ultramar, sellos amarillo sol y carmín, y mesa postal.
-- **Barra Ticket superior (`TicketTopBar`):** controles de archivo (Nuevo, Abrir, Guardar `.art`), Deshacer / Rehacer, acceso directo a **Orden de Imprenta**, estado de guardado en sello visual y ventana sin marco con controles propios.
-- **Panel Tipográfico Cubista (`PicassoTypographyPanel`):**
-  - **13 tipografías integradas** en 6 categorías: *Literatura & Clásica* (`EB Garamond`, `Lora`), *Modernismo & Estructura* (`Inter`, `Bauhaus`), *Máquina de Escribir* (`Courier Prime`, `Olivetti Neue`, `Olivetti Studio 21`, `Adler Typewriter`), *Monumental & Epigráfica* (`Trajan Pro`), *Vanguardias Históricas* (`Peignot`, `Behrens Schrift`) y *Atmósfera & Display* (`Ukiyo Mind`, `Lunatix`).
+- **13 tipografías integradas** en 6 categorías: *Literatura & Clásica* (`EB Garamond`, `Lora`), *Modernismo & Estructura* (`Inter`, `Bauhaus`), *Máquina de Escribir* (`Courier Prime`, `Olivetti Neue`, `Olivetti Studio 21`, `Adler Typewriter`), *Monumental & Epigráfica* (`Trajan Pro`), *Vanguardias Históricas* (`Peignot`, `Behrens Schrift`) y *Atmósfera & Display* (`Ukiyo Mind`, `Lunatix`).
   - Formato por selección (`Negrita`, `Cursiva`, `Subrayado`), tamaños tipográficos, alineación (`Izquierda`, `Centro`, `Derecha`) y muestras de pigmento de tinta.
-- **Orbe 3D flotante en SkSL (`FloatingOrbShader`):**
+- **Orbe 3D flotante 
   - **1 clic:** oculta las barras de herramientas para escribir sin distracciones (modo Zen).
   - **Doble clic:** vuelve a mostrar las barras.
   - **Clic mantenido:** pasa a modo *gota dormida* discreta (otro clic lo reactiva).
