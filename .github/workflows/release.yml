@@ -1,0 +1,99 @@
+name: Release — GitHub Release + Paquete Microsoft Store (.msix)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de versión (ej. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Generar Release (Portable ZIP + MSIX Store)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Resolver versión desde tag o input
+        id: version
+        shell: pwsh
+        run: |
+          $rawTag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $semver = $rawTag.TrimStart("v")
+          $parts = $semver.Split(".")
+          if ($parts.Count -lt 3) {
+            throw "Formato de versión inválido '$rawTag'. Usa vMAJOR.MINOR.PATCH (ej. v1.0.0)."
+          }
+          $msixVersion = "$($parts[0]).$($parts[1]).$($parts[2]).0"
+          "tag=$rawTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "semver=$semver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "msix_version=$msixVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Configurar JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ejecutar suite de tests
+        run: .\gradlew.bat test --no-daemon
+
+      - name: Construir ejecutable distribuible (.exe)
+        run: .\gradlew.bat createDistributable --no-daemon
+
+      - name: Empaquetar MSIX para Microsoft Store
+        env:
+          MSIX_PACKAGE_NAME: ${{ secrets.MSIX_PACKAGE_NAME }}
+          MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ secrets.MSIX_PUBLISHER_DISPLAY_NAME }}
+        shell: pwsh
+        run: |
+          $pkgName = if ($env:MSIX_PACKAGE_NAME) { $env:MSIX_PACKAGE_NAME } else { "Artesanal.wordARTESANAL" }
+          $publisher = if ($env:MSIX_PUBLISHER) { $env:MSIX_PUBLISHER } else { "CN=ArtesanalDev" }
+          $pubDisplay = if ($env:MSIX_PUBLISHER_DISPLAY_NAME) { $env:MSIX_PUBLISHER_DISPLAY_NAME } else { "Artesanal" }
+          powershell -ExecutionPolicy Bypass -File .\packaging\msix\build_msix.ps1 `
+            -PackageName $pkgName `
+            -Publisher $publisher `
+            -PublisherDisplayName $pubDisplay `
+            -Version "${{ steps.version.outputs.msix_version }}"
+
+      - name: Preparar artefactos finales de Release
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.semver }}"
+          $msixVer = "${{ steps.version.outputs.msix_version }}"
+          New-Item -ItemType Directory -Path build\release -Force | Out-Null
+          Copy-Item "build\msix\wordARTESANAL-$msixVer.msix" "build\release\wordARTESANAL-$ver-store.msix" -Force
+          Compress-Archive -Path "build\compose\binaries\main\app\wordARTESANAL\*" -DestinationPath "build\release\wordARTESANAL-$ver-windows-portable.zip" -Force
+
+      - name: Publicar en GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $ver = "${{ steps.version.outputs.semver }}"
+          $assets = @(
+            "build\release\wordARTESANAL-$ver-store.msix",
+            "build\release\wordARTESANAL-$ver-windows-portable.zip"
+          )
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets `
+              --title "wordARTESANAL $tag" `
+              --generate-notes
+          }
