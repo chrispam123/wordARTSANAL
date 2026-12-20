@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
 
 package com.artesanal.word.ui.components
 
@@ -23,6 +26,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -66,7 +72,9 @@ fun PaperSheet(
     ruledLineColor: Color = ArtesanalColors.RuledLine,
     marginLineColor: Color = ArtesanalColors.MarginLine,
     shadowColor: Color = ArtesanalColors.PaperShadow,
-    onRequestFocus: () -> Unit = {}
+    onRequestFocus: () -> Unit = {},
+    onContextMenuRequest: (Offset) -> Unit = {},
+    onDismissContextMenu: () -> Unit = {}
 ) {
     // Animación suave de parpadeo del cursor artesanal (caret)
     val infiniteTransition = rememberInfiniteTransition()
@@ -130,17 +138,36 @@ fun PaperSheet(
     var lastClickTime by remember { mutableStateOf(0L) }
     var lastClickPos by remember { mutableStateOf(Offset.Zero) }
     var clickCount by remember { mutableStateOf(0) }
+    val currentOnContextMenu by rememberUpdatedState(onContextMenuRequest)
+    val currentOnDismissMenu by rememberUpdatedState(onDismissContextMenu)
 
     // Contenedor vertical unificado de páginas A4 con detector de gestos global
     Column(
         modifier = modifier
             .fillMaxWidth()
             .onGloballyPositioned { sheetCoords = it }
+            // Clic derecho nativo en Compose Desktop (awaitFirstDown solo escucha botón primario)
+            .onPointerEvent(PointerEventType.Press) { event ->
+                if (event.buttons.isSecondaryPressed) {
+                    onRequestFocus()
+                    val pos = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+                    val hit = hitTest(pos)
+                    if (!editorState.hasSelection) {
+                        editorState.moveCursor(hit.paragraphIndex, hit.offset, expandSelection = false)
+                    }
+                    val rootOffset = sheetCoords?.localToRoot(pos) ?: pos
+                    currentOnContextMenu(rootOffset)
+                    event.changes.forEach { it.consume() }
+                }
+            }
             .pointerInput(editorState) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (currentEvent.buttons.isSecondaryPressed) {
+                        return@awaitEachGesture
+                    }
                     onRequestFocus()
-
+                    currentOnDismissMenu()
                     val startPos = hitTest(down.position)
                     val now = System.currentTimeMillis()
                     val isConsecutiveClick = (now - lastClickTime) < 400L &&

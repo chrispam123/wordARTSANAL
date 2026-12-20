@@ -20,12 +20,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.artesanal.word.core.command.EditorState
 import com.artesanal.word.io.DocumentPrinter
+import com.artesanal.word.ui.components.ArtesanalContextMenu
 import com.artesanal.word.ui.components.ArtesanalPrintDialog
 import com.artesanal.word.ui.components.FloatingOrbShader
 import com.artesanal.word.ui.components.PaperSheet
@@ -66,6 +70,10 @@ fun EditorScreen(
     // Visibilidad del diálogo propio "Orden de Imprenta"
     var isPrintDialogOpen by remember { mutableStateOf(false) }
 
+    // Menú contextual artesanal de clic derecho sobre el papel
+    var contextMenuAnchor by remember { mutableStateOf<Offset?>(null) }
+    var containerSize by remember { mutableStateOf(IntSize(1280, 880)) }
+
     val animatedWorkspaceBg by animateColorAsState(
         targetValue = currentWorld.workspaceBackground,
         animationSpec = tween(400)
@@ -93,10 +101,14 @@ fun EditorScreen(
                     Modifier
                 }
             )
+            .onSizeChanged { containerSize = it }
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
+                    if (contextMenuAnchor != null) {
+                        contextMenuAnchor = null
+                    }
                     handleKeyEvent(
                         event = event,
                         state = editorState,
@@ -142,7 +154,9 @@ fun EditorScreen(
                 ruledLineColor = currentWorld.ruledLineColor,
                 marginLineColor = currentWorld.marginLineColor,
                 shadowColor = currentWorld.shadowColor,
-                onRequestFocus = { focusRequester.requestFocus() }
+                onRequestFocus = { focusRequester.requestFocus() },
+                onContextMenuRequest = { anchor -> contextMenuAnchor = anchor },
+                onDismissContextMenu = { contextMenuAnchor = null }
             )
         }
 
@@ -290,6 +304,44 @@ fun EditorScreen(
                         toPage = toPage,
                         showPageNumbers = showPageNumbers
                     )
+                }
+            )
+        }
+
+        // 7. Menú Contextual Artesanal traslúcido (Clic derecho sobre el papel)
+        val anchor = contextMenuAnchor
+        if (anchor != null) {
+            val clipboardHasText = remember(anchor) {
+                !ClipboardManager.getPlainText().isNullOrEmpty()
+            }
+            ArtesanalContextMenu(
+                anchorOffset = anchor,
+                containerSize = containerSize,
+                world = currentWorld,
+                hasSelection = editorState.hasSelection,
+                canPaste = clipboardHasText,
+                onCut = {
+                    val text = editorState.cutSelection()
+                    if (text != null) ClipboardManager.setPlainText(text)
+                    focusRequester.requestFocus()
+                },
+                onCopy = {
+                    val text = editorState.copySelection()
+                    if (text != null) ClipboardManager.setPlainText(text)
+                    focusRequester.requestFocus()
+                },
+                onPaste = {
+                    val text = ClipboardManager.getPlainText()
+                    if (!text.isNullOrEmpty()) editorState.pasteText(text)
+                    focusRequester.requestFocus()
+                },
+                onSelectAll = {
+                    editorState.selectAll()
+                    focusRequester.requestFocus()
+                },
+                onDismiss = {
+                    contextMenuAnchor = null
+                    focusRequester.requestFocus()
                 }
             )
         }
