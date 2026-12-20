@@ -196,19 +196,11 @@ object EditorialPageRenderer {
         italic: Boolean
     ): Font {
         val base = baseAwtFontCache.computeIfAbsent(font) { f ->
-            val physicalPath = FontRegistry.getPhysicalFontPath(f)
-            if (physicalPath != null) {
-                try {
-                    val file = File(physicalPath)
-                    if (file.exists()) {
-                        Font.createFont(Font.TRUETYPE_FONT, file)
-                    } else {
-                        fallbackAwtFont(f)
-                    }
-                } catch (_: Exception) {
-                    fallbackAwtFont(f)
-                }
-            } else {
+            try {
+                FontRegistry.openFontStream(f)?.use { stream ->
+                    Font.createFont(Font.TRUETYPE_FONT, stream)
+                } ?: fallbackAwtFont(f)
+            } catch (_: Exception) {
                 fallbackAwtFont(f)
             }
         }

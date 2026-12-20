@@ -29,17 +29,33 @@ object FontRegistry {
     }
 
     /**
-     * Comprueba si el archivo físico real de una fuente está disponible en disco.
+     * Comprueba si la fuente real está disponible en disco local o empaquetada en el JAR.
      */
     fun hasPhysicalFontFile(font: ArtesanalFont): Boolean {
-        return findLocalFontFile(font) != null
+        if (findLocalFontFile(font) != null) return true
+        val classLoader = Thread.currentThread().contextClassLoader ?: FontRegistry::class.java.classLoader
+        return findExactResourcePath(font, classLoader) != null
     }
 
     /**
-     * Retorna la ruta del archivo físico de la fuente, si existe.
+     * Retorna la ruta del archivo físico de la fuente en disco, si existe.
      */
     fun getPhysicalFontPath(font: ArtesanalFont): String? {
         return findLocalFontFile(font)?.absolutePath
+    }
+
+    /**
+     * Abre un InputStream hacia el archivo TTF/OTF real (disco local o recurso empaquetado en el JAR).
+     * Permite a EditorialPageRenderer usar las tipografías reales incluso en el .exe empaquetado.
+     */
+    fun openFontStream(font: ArtesanalFont): java.io.InputStream? {
+        val localFile = findLocalFontFile(font)
+        if (localFile != null && localFile.exists()) {
+            return localFile.inputStream()
+        }
+        val classLoader = Thread.currentThread().contextClassLoader ?: FontRegistry::class.java.classLoader
+        val exactPath = findExactResourcePath(font, classLoader) ?: return null
+        return classLoader.getResourceAsStream(exactPath)
     }
 
     private fun resolveFont(font: ArtesanalFont): FontFamily {
@@ -103,24 +119,53 @@ object FontRegistry {
     }
 
     private fun tryLoadFromResource(font: ArtesanalFont): FontFamily? {
+        val classLoader = Thread.currentThread().contextClassLoader ?: FontRegistry::class.java.classLoader
+        val exactPath = findExactResourcePath(font, classLoader)
+        if (exactPath != null) {
+            try {
+                return FontFamily(Font(exactPath))
+            } catch (ignored: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun findExactResourcePath(font: ArtesanalFont, classLoader: ClassLoader): String? {
+        val exactName = getBundledResourceName(font)
+        val exactPath = "fonts/$exactName"
+        if (classLoader.getResource(exactPath) != null) {
+            return exactPath
+        }
+
         val candidateKeywords = getCandidateKeywords(font)
         val extensions = listOf(".ttf", ".otf", "-Regular.ttf", "-Regular.otf")
-
-        val classLoader = Thread.currentThread().contextClassLoader ?: FontRegistry::class.java.classLoader
-
         for (kw in candidateKeywords) {
             for (ext in extensions) {
                 val path = "fonts/$kw$ext"
-                val url = classLoader.getResource(path)
-                if (url != null) {
-                    try {
-                        return FontFamily(Font(path))
-                    } catch (ignored: Exception) {
-                    }
+                if (classLoader.getResource(path) != null) {
+                    return path
                 }
             }
         }
         return null
+    }
+
+    private fun getBundledResourceName(font: ArtesanalFont): String {
+        return when (font) {
+            ArtesanalFont.GARAMOND -> "EBGaramond-VariableFont_wght.ttf"
+            ArtesanalFont.LORA -> "Lora-VariableFont_wght.ttf"
+            ArtesanalFont.INTER -> "Inter-VariableFont_opsz,wght.ttf"
+            ArtesanalFont.BAUHAUS -> "BauhausRegular.ttf"
+            ArtesanalFont.COURIER_PRIME -> "CourierPrime-Regular.ttf"
+            ArtesanalFont.OLIVETTI -> "OlivettiNeue.otf"
+            ArtesanalFont.OLIVETTI_STUDIO -> "zai_Olivetti-UnderwoodStudio21Typewriter.otf"
+            ArtesanalFont.ADLER -> "adler.ttf"
+            ArtesanalFont.TRAJAN -> "TrajanPro-Regular.ttf"
+            ArtesanalFont.PEIGNOT -> "peignot.ttf"
+            ArtesanalFont.BEHRENS -> "BehrensSchrift_Normal.otf"
+            ArtesanalFont.UKIYO_MIND -> "UkiyoMindDEMO-Regular.otf"
+            ArtesanalFont.LUNATIX -> "Lunatix Light Regular.otf"
+        }
     }
 
     private fun getCandidateKeywords(font: ArtesanalFont): List<String> {

@@ -185,6 +185,15 @@ class EditorState(
         }
     }
 
+    fun deleteForward() {
+        if (hasSelection) {
+            executeCommand(DeleteSelectionCommand(selection!!))
+            clearSelection()
+        } else {
+            executeCommand(DeleteForwardCommand())
+        }
+    }
+
     fun insertNewLine() {
         if (hasSelection) {
             executeCommand(DeleteSelectionCommand(selection!!))
@@ -324,6 +333,38 @@ class EditorState(
             TextPosition(lastP, document.paragraphs[lastP].length)
         }
         updateCursorMovement(targetPos, expandSelection, isBackward = false)
+    }
+
+    fun moveCursorToLineStart(expandSelection: Boolean = false) {
+        moveCursor(cursor.paragraphIndex, 0, expandSelection)
+    }
+
+    fun moveCursorToLineEnd(expandSelection: Boolean = false) {
+        val currentLen = document.paragraphs.getOrNull(cursor.paragraphIndex)?.length ?: 0
+        moveCursor(cursor.paragraphIndex, currentLen, expandSelection)
+    }
+
+    fun moveCursorToDocumentStart(expandSelection: Boolean = false) {
+        moveCursor(0, 0, expandSelection)
+    }
+
+    fun moveCursorToDocumentEnd(expandSelection: Boolean = false) {
+        val lastP = (document.paragraphs.size - 1).coerceAtLeast(0)
+        val lastLen = document.paragraphs.getOrNull(lastP)?.length ?: 0
+        moveCursor(lastP, lastLen, expandSelection)
+    }
+
+    fun moveCursorPageUp(expandSelection: Boolean = false) {
+        val targetP = (cursor.paragraphIndex - 12).coerceAtLeast(0)
+        val targetLen = document.paragraphs.getOrNull(targetP)?.length ?: 0
+        moveCursor(targetP, cursor.offset.coerceAtMost(targetLen), expandSelection)
+    }
+
+    fun moveCursorPageDown(expandSelection: Boolean = false) {
+        val lastP = (document.paragraphs.size - 1).coerceAtLeast(0)
+        val targetP = (cursor.paragraphIndex + 12).coerceAtMost(lastP)
+        val targetLen = document.paragraphs.getOrNull(targetP)?.length ?: 0
+        moveCursor(targetP, cursor.offset.coerceAtMost(targetLen), expandSelection)
     }
 
     private fun updateCursorMovement(targetPos: TextPosition, expandSelection: Boolean, isBackward: Boolean) {

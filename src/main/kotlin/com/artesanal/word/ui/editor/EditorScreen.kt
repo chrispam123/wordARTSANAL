@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.artesanal.word.ui.editor
 
 import androidx.compose.animation.AnimatedVisibility
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -105,9 +108,31 @@ fun EditorScreen(
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
+                val awtEvent = event.awtEventOrNull
+
+                // 1. KEY_TYPED: Windows entrega aquí el carácter exacto según el idioma/layout activo
+                // (incluyendo tildes compuestas áéíóúü, ñ, AltGr @€\, o teclas directas en inglés US).
+                if (awtEvent != null && awtEvent.id == java.awt.event.KeyEvent.KEY_TYPED) {
+                    if (isPrintDialogOpen) return@onPreviewKeyEvent false
+                    val ch = awtEvent.keyChar
+                    val isPureCtrl = awtEvent.isControlDown && !awtEvent.isAltDown && !awtEvent.isAltGraphDown
+                    if (!isPureCtrl && ch != java.awt.event.KeyEvent.CHAR_UNDEFINED && !ch.isISOControl() && ch != '\u007F') {
+                        if (contextMenuAnchor != null) {
+                            contextMenuAnchor = null
+                        }
+                        editorState.typeText(ch.toString())
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
+
+                // 2. KeyDown: comandos Ctrl, navegación (flechas, Fn+Home/End/PageUp/Down/Delete) y Enter/Backspace.
                 if (event.type == KeyEventType.KeyDown) {
                     if (contextMenuAnchor != null) {
                         contextMenuAnchor = null
+                    }
+                    if (isPrintDialogOpen && event.key != Key.Escape) {
+                        return@onPreviewKeyEvent false
                     }
                     handleKeyEvent(
                         event = event,
@@ -123,7 +148,7 @@ fun EditorScreen(
                             }
                         }
                     )
-                } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab || event.key == Key.Spacebar)) {
+                } else if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.Tab)) {
                     true
                 } else {
                     false
@@ -394,46 +419,47 @@ internal fun handleKeyEvent(
     onSave: () -> Unit,
     onShowUi: () -> Unit
 ): Boolean {
-    val isCtrl = event.isCtrlPressed
+    // En Windows en español, AltGr se reporta como Ctrl+Alt: ignorar atajos Ctrl cuando Alt está pulsado
+    val isPureCtrl = event.isCtrlPressed && !event.isAltPressed
     val isShift = event.isShiftPressed
 
     return when {
         // Atajos de persistencia y archivo
-        isCtrl && event.key == Key.S -> {
+        isPureCtrl && event.key == Key.S -> {
             onSave()
             true
         }
-        isCtrl && event.key == Key.O -> {
+        isPureCtrl && event.key == Key.O -> {
             onOpen()
             true
         }
-        isCtrl && event.key == Key.N -> {
+        isPureCtrl && event.key == Key.N -> {
             onNew()
             true
         }
 
         // Seleccionar todo
-        isCtrl && event.key == Key.A -> {
+        isPureCtrl && event.key == Key.A -> {
             state.selectAll()
             true
         }
 
         // Portapapeles del sistema operativo (Copiar, Cortar, Pegar)
-        isCtrl && event.key == Key.C -> {
+        isPureCtrl && event.key == Key.C -> {
             val text = state.copySelection()
             if (text != null) {
                 ClipboardManager.setPlainText(text)
             }
             true
         }
-        isCtrl && event.key == Key.X -> {
+        isPureCtrl && event.key == Key.X -> {
             val text = state.cutSelection()
             if (text != null) {
                 ClipboardManager.setPlainText(text)
             }
             true
         }
-        isCtrl && event.key == Key.V -> {
+        isPureCtrl && event.key == Key.V -> {
             val text = ClipboardManager.getPlainText()
             if (!text.isNullOrEmpty()) {
                 state.pasteText(text)
@@ -442,28 +468,28 @@ internal fun handleKeyEvent(
         }
 
         // Atajos de edición
-        isCtrl && event.key == Key.Z -> {
+        isPureCtrl && event.key == Key.Z -> {
             state.undo()
             true
         }
-        isCtrl && (event.key == Key.Y || (isShift && event.key == Key.Z)) -> {
+        isPureCtrl && (event.key == Key.Y || (isShift && event.key == Key.Z)) -> {
             state.redo()
             true
         }
-        isCtrl && event.key == Key.B -> {
+        isPureCtrl && event.key == Key.B -> {
             state.toggleBold()
             true
         }
-        isCtrl && event.key == Key.I -> {
+        isPureCtrl && event.key == Key.I -> {
             state.toggleItalic()
             true
         }
-        isCtrl && event.key == Key.U -> {
+        isPureCtrl && event.key == Key.U -> {
             state.toggleUnderline()
             true
         }
 
-        // Navegación con flechas (con o sin Shift para selección)
+        // Navegación con flechas y teclas Fn (Inicio, Fin, RePág, AvPág, con o sin Shift/Ctrl)
         event.key == Key.DirectionLeft -> {
             state.moveCursorLeft(expandSelection = isShift)
             true
@@ -480,39 +506,52 @@ internal fun handleKeyEvent(
             state.moveCursorDown(expandSelection = isShift)
             true
         }
+        event.key == Key.MoveHome || event.key == Key.Home -> {
+            if (isPureCtrl) state.moveCursorToDocumentStart(expandSelection = isShift)
+            else state.moveCursorToLineStart(expandSelection = isShift)
+            true
+        }
+        event.key == Key.MoveEnd -> {
+            if (isPureCtrl) state.moveCursorToDocumentEnd(expandSelection = isShift)
+            else state.moveCursorToLineEnd(expandSelection = isShift)
+            true
+        }
+        event.key == Key.PageUp -> {
+            state.moveCursorPageUp(expandSelection = isShift)
+            true
+        }
+        event.key == Key.PageDown -> {
+            state.moveCursorPageDown(expandSelection = isShift)
+            true
+        }
 
-        // Escape: limpiar selección y restaurar barras de inmediato
+        // Escape: limpiar selección y restaurar barras / cerrar modal de inmediato
         event.key == Key.Escape -> {
             state.clearSelection()
             onShowUi()
             true
         }
 
-        // Acciones estructurales de escritura
+        // Acciones estructurales de escritura (Backspace, Delete/Supr, Enter, Tab)
         event.key == Key.Backspace -> {
             state.deleteBackwards()
+            true
+        }
+        event.key == Key.Delete -> {
+            state.deleteForward()
             true
         }
         event.key == Key.Enter -> {
             state.insertNewLine()
             true
         }
-        event.key == Key.Spacebar -> {
-            state.typeText(" ")
+        event.key == Key.Tab -> {
+            state.typeText("    ")
             true
         }
 
-        // Caracteres imprimibles regulares
-        event.utf16CodePoint != 0 && !isCtrl -> {
-            val char = event.utf16CodePoint.toChar()
-            if (char.isDefined() && !char.isISOControl()) {
-                state.typeText(char.toString())
-                true
-            } else {
-                false
-            }
-        }
-
+        // Las teclas imprimibles (incluidos espacio y acentos compuestos) se procesan en KEY_TYPED
+        // para respetar al 100 % el idioma/layout del sistema operativo Windows.
         else -> false
     }
 }

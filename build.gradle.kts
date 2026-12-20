@@ -36,8 +36,12 @@ compose.desktop {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
             packageName = "wordARTESANAL"
             packageVersion = "1.0.0"
+            description = "Procesador de textos artesanal con alma visual"
+            vendor = "Artesanal"
+            includeAllModules = true
             windows {
                 menuGroup = "Artesanal"
+                iconFile.set(project.file("src/main/resources/icon.ico"))
             }
         }
     }
